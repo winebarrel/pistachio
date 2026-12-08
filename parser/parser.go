@@ -1143,6 +1143,12 @@ func parseColumnDef(cd *pg_query.ColumnDef) (*model.Column, error) {
 		}
 		switch con.Contype {
 		case pg_query.ConstrType_CONSTR_NOTNULL:
+			// PostgreSQL 18 takes NO INHERIT on a NOT NULL. The model has no
+			// place for it, so reading it would create a NOT NULL that the
+			// children inherit.
+			if con.IsNoInherit {
+				return nil, &locatedError{msg: "column " + cd.Colname + ": NOT NULL NO INHERIT is not supported", offset: int(con.Location)}
+			}
 			col.NotNull = true
 			if con.Conname != "" {
 				name := con.Conname

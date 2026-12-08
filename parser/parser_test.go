@@ -206,8 +206,9 @@ func TestParseSQL_CreateTableOfIsError(t *testing.T) {
 }
 
 // The parser reads PostgreSQL 18 syntax that the model has no place for. A
-// NOT NULL table constraint and a VIRTUAL generated column are errors, so
-// that they are not read as a nullable or a STORED column.
+// NOT NULL table constraint, a NOT NULL NO INHERIT and a VIRTUAL generated
+// column are errors, so that they are not read as a nullable column, an
+// inherited NOT NULL or a STORED column.
 func TestParseSQL_UnsupportedPG18SyntaxIsError(t *testing.T) {
 	for _, tc := range []struct{ sql, err string }{
 		{
@@ -217,6 +218,14 @@ func TestParseSQL_UnsupportedPG18SyntaxIsError(t *testing.T) {
 		{
 			"CREATE TABLE public.t (a integer);\nALTER TABLE public.t ADD CONSTRAINT t_a_nn NOT NULL a;",
 			"table t: a NOT NULL table constraint is not supported (write NOT NULL on the column)",
+		},
+		{
+			"CREATE TABLE public.t (a integer NOT NULL NO INHERIT);",
+			"column a: NOT NULL NO INHERIT is not supported",
+		},
+		{
+			"CREATE TABLE public.t (a integer CONSTRAINT t_a_nn NOT NULL NO INHERIT);",
+			"column a: NOT NULL NO INHERIT is not supported",
 		},
 		{
 			"CREATE TABLE public.t (a integer, b integer GENERATED ALWAYS AS (a * 2) VIRTUAL);",

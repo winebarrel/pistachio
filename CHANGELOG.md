@@ -8,6 +8,8 @@
 
 * A `NOT NULL` table constraint and a `VIRTUAL` generated column are errors in a desired file.
 
+* `NOT NULL NO INHERIT` on a column is an error in a desired file. The `NO INHERIT` used to be dropped, so the plan created a NOT NULL that children inherit.
+
 * `dump` writes a `VIRTUAL` generated column on PostgreSQL 18 as `GENERATED ALWAYS AS (expr) VIRTUAL`. It used to write the expression as the column's `DEFAULT`.
 
 * On PostgreSQL 18, a `VIRTUAL` generated column dropped together with a column it reads is dropped first, as a `STORED` one is. The source column used to be dropped first, which PostgreSQL refuses. A desired file that writes such a column as a plain column is the `cannot toggle GENERATED` error, as for a `STORED` column. It used to plan `DROP DEFAULT` on it, which PostgreSQL refuses.
