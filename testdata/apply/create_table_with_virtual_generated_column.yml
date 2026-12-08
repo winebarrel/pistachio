@@ -1,0 +1,27 @@
+min_pg: 18
+init: ""
+desired: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS (price * quantity) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+applied_sql: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS (price * quantity) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+applied: |
+  -- public.products
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS ((price * quantity)) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );

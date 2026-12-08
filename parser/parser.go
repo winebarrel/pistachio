@@ -1189,12 +1189,12 @@ func parseColumnDef(cd *pg_query.ColumnDef) (*model.Column, error) {
 			}
 		case pg_query.ConstrType_CONSTR_GENERATED:
 			// PostgreSQL 18 adds VIRTUAL, which is also what a column that
-			// names neither kind gets. Only STORED is read; the catalog form
-			// is 's'.
-			if con.GeneratedKind == "v" {
-				return nil, &locatedError{msg: "column " + cd.Colname + ": a VIRTUAL generated column is not supported (write STORED)", offset: int(con.Location)}
-			}
+			// names neither kind gets. The kind is kept in the catalog form,
+			// 's' or 'v'.
 			col.Generated = model.ColumnGenerated('s')
+			if con.GeneratedKind == "v" {
+				col.Generated = model.ColumnGenerated('v')
+			}
 			if con.RawExpr != nil {
 				def, err := deparseExpr(con.RawExpr)
 				if err != nil {

@@ -700,8 +700,8 @@ func notNullTestColumn(c *pg_query.Constraint) string {
 
 // addColumnTouch decides what ADD COLUMN does to the rows that exist. A
 // volatile default has to be evaluated per row, and so does an identity, a
-// generated expression, a serial and a domain with a constraint, each of which
-// is a rewrite. A NOT NULL without a default is checked against every row.
+// stored generated expression, a serial and a domain with a constraint, each
+// of which is a rewrite. A NOT NULL without a default is checked against every row.
 // Anything else is stored as a missing value in the catalog.
 func (ex *explainer) addColumnTouch(cd *pg_query.ColumnDef) touchKind {
 	if isSerialTypeName(cd.GetTypeName()) || ex.isConstrainedDomain(cd.GetTypeName()) {
@@ -713,8 +713,14 @@ func (ex *explainer) addColumnTouch(cd *pg_query.ColumnDef) touchKind {
 	for _, n := range cd.GetConstraints() {
 		con := n.GetConstraint()
 		switch con.GetContype() {
-		case pg_query.ConstrType_CONSTR_IDENTITY, pg_query.ConstrType_CONSTR_GENERATED:
+		case pg_query.ConstrType_CONSTR_IDENTITY:
 			return touchRewrite
+		case pg_query.ConstrType_CONSTR_GENERATED:
+			// A virtual column is computed when it is read and stores
+			// nothing.
+			if con.GetGeneratedKind() != "v" {
+				return touchRewrite
+			}
 		case pg_query.ConstrType_CONSTR_NOTNULL:
 			notNull = true
 		case pg_query.ConstrType_CONSTR_DEFAULT:
