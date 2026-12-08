@@ -1,0 +1,21 @@
+# A partition takes the parent's NOT VALID NOT NULL as a clone, so only the
+# parent writes it.
+min_pg: 18
+init: |
+  CREATE TABLE public.events (
+      id integer NOT NULL,
+      kind text
+  ) PARTITION BY RANGE (id);
+  CREATE TABLE public.events_1 PARTITION OF public.events FOR VALUES FROM (0) TO (100);
+  ALTER TABLE public.events ADD NOT NULL kind NOT VALID;
+dump: |
+  -- public.events
+  CREATE TABLE public.events (
+      id integer NOT NULL,
+      kind text
+  )
+  PARTITION BY RANGE (id);
+  ALTER TABLE public.events ADD NOT NULL kind NOT VALID;
+
+  -- public.events_1
+  CREATE TABLE public.events_1 PARTITION OF public.events FOR VALUES FROM (0) TO (100);

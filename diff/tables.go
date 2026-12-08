@@ -528,7 +528,7 @@ func diffTable(current, desired *model.Table, dbName string, columns *orderedmap
 		current = &clone
 	}
 	result.ViaCheckSetNotNull = viaCheckSetNotNull
-	viaNotValidStmts, viaNotValidAdded := notNullViaNotValidSQL(fqtn, dbName, current, desired)
+	viaNotValidStmts, viaNotValidAdded := notNullValiditySQL(fqtn, dbName, current, desired)
 	result.ViaNotValidAdded = viaNotValidAdded
 
 	// Rewrite column references in dependent objects so that subsequent diffs
@@ -781,7 +781,8 @@ func addColumnSQL(fqtn string, col *model.Column) string {
 		sql += " DEFAULT " + *col.Default
 	}
 
-	if col.NotNull && !col.Identity.IsIdentityColumn() {
+	// notNullValiditySQL adds a NOT VALID NOT NULL after the column.
+	if col.NotNull && !col.NotNullNotValid && !col.Identity.IsIdentityColumn() {
 		if col.NotNullName != nil {
 			sql += " CONSTRAINT " + model.Ident(*col.NotNullName)
 		}
@@ -901,9 +902,9 @@ func alterColumnSQL(fqtn string, current, desired *model.Column) []string {
 	// A DROP NOT NULL is not here: dropNotNullSQL renders it, and the caller
 	// runs it after the constraint statements.
 	if !current.NotNull && desired.NotNull && !desIsIdent {
-		// notNullViaCheckSQL and notNullViaNotValidSQL write the statements
+		// notNullViaCheckSQL and notNullValiditySQL write the statements
 		// instead.
-		if !desired.NotNullViaCheck && !desired.NotNullViaNotValid {
+		if !desired.NotNullViaCheck && !desired.NotNullViaNotValid && !desired.NotNullNotValid {
 			stmts = append(stmts, "ALTER TABLE "+fqtn+" ALTER COLUMN "+colIdent+" SET NOT NULL;")
 		}
 	} else if current.NotNull && desired.NotNull && !desIsIdent &&
@@ -938,7 +939,7 @@ func alterColumnSQL(fqtn string, current, desired *model.Column) []string {
 // holds for the directive.
 func notNullViaCheckSQL(fqtn string, current, desired *model.Table) (stmts, setNotNull []string, names map[string]bool) {
 	for name, desiredCol := range desired.Columns.All() {
-		if !desiredCol.NotNullViaCheck || !desiredCol.NotNull || desiredCol.Identity.IsIdentityColumn() {
+		if !desiredCol.NotNullViaCheck || !desiredCol.NotNull || desiredCol.NotNullNotValid || desiredCol.Identity.IsIdentityColumn() {
 			continue
 		}
 		currentName := currentColumnName(current, name, desiredCol)
@@ -986,54 +987,61 @@ func notNullViaCheckSQL(fqtn string, current, desired *model.Table) (stmts, setN
 	return stmts, setNotNull, names
 }
 
-// notNullViaNotValidSQL returns the statements that add NOT NULL to the
-// columns with -- pista:not-null-via-not-valid. Each column gets a NOT NULL
-// constraint that is added NOT VALID and then validated, which scans the table
-// without blocking reads and writes. It needs PostgreSQL 18, which the caller
-// has checked.
+// notNullValiditySQL returns the statements for the NOT NULL constraints that
+// are NOT VALID on either side, which PostgreSQL 18 allows, and for the
+// columns with -- pista:not-null-via-not-valid. A desired NOT NULL that is
+// not NOT VALID is a validated one, as for a CHECK:
 //
-// The constraint takes the name the desired column gives it, or else the name
-// PostgreSQL gives an unnamed one, so the catalog reads it back the way the
-// desired schema writes it. A run that stopped part way leaves the constraint
-// NOT VALID, and the statements validate it. added reports whether a
-// constraint is added, which only a run outside a transaction does without
-// blocking reads and writes.
+//   - A nullable or new column becomes NOT VALID NOT NULL through
+//     ADD ... NOT NULL ... NOT VALID.
+//   - A nullable column with the directive gets the same ADD, then VALIDATE,
+//     which scans the table without blocking reads and writes. added reports
+//     such an ADD, which only a run outside a transaction does without
+//     blocking them.
+//   - A NOT VALID NOT NULL the desired side wants validated gets VALIDATE.
+//     So does one a run with the directive left behind.
+//   - A validated NOT NULL the desired side wants NOT VALID is dropped and
+//     added back, since nothing removes the validated flag.
 //
-// dbName is the table's name in the database, which the name of a constraint
-// left NOT VALID is made from: a table rename does not rename it.
-func notNullViaNotValidSQL(fqtn, dbName string, current, desired *model.Table) (stmts []string, added bool) {
+// An added constraint takes the name the desired column gives it, or else the
+// name PostgreSQL gives an unnamed one, so the catalog reads it back the way
+// the desired schema writes it. dbName is the table's name in the database,
+// which the name of a constraint already there is made from: a table rename
+// does not rename it.
+func notNullValiditySQL(fqtn, dbName string, current, desired *model.Table) (stmts []string, added bool) {
 	for name, desiredCol := range desired.Columns.All() {
-		if !desiredCol.NotNullViaNotValid || !desiredCol.NotNull || desiredCol.Identity.IsIdentityColumn() {
+		if !desiredCol.NotNull || desiredCol.Identity.IsIdentityColumn() {
 			continue
 		}
+		conName := parser.MakeObjectName(desired.Name, name, "not_null")
+		if desiredCol.NotNullName != nil {
+			conName = *desiredCol.NotNullName
+		}
+		addNotValid := "ALTER TABLE " + fqtn + " ADD CONSTRAINT " + model.Ident(conName) + " NOT NULL " + model.Ident(name) + " NOT VALID;"
 		currentName := currentColumnName(current, name, desiredCol)
 		currentCol, ok := current.Columns.GetOk(currentName)
-		if !ok {
-			continue
-		}
 		switch {
-		case !currentCol.NotNull:
-			conName := parser.MakeObjectName(desired.Name, name, "not_null")
-			if desiredCol.NotNullName != nil {
-				conName = *desiredCol.NotNullName
+		case !ok || !currentCol.NotNull:
+			// addColumnSQL and alterColumnSQL leave such a column nullable.
+			if desiredCol.NotNullNotValid {
+				stmts = append(stmts, addNotValid)
+			} else if ok && desiredCol.NotNullViaNotValid {
+				stmts = append(stmts, addNotValid, "ALTER TABLE "+fqtn+" VALIDATE CONSTRAINT "+model.Ident(conName)+";")
+				added = true
 			}
-			conIdent := model.Ident(conName)
-			stmts = append(stmts,
-				"ALTER TABLE "+fqtn+" ADD CONSTRAINT "+conIdent+" NOT NULL "+model.Ident(name)+" NOT VALID;",
-				"ALTER TABLE "+fqtn+" VALIDATE CONSTRAINT "+conIdent+";",
-			)
-			added = true
-		case currentCol.NotNullNotValid:
+		case currentCol.NotNullNotValid && !desiredCol.NotNullNotValid:
 			// The name the constraint has once the column statements have
 			// run: alterColumnSQL renames it only when both sides name it.
-			conName := parser.MakeObjectName(dbName, currentName, "not_null")
+			validName := parser.MakeObjectName(dbName, currentName, "not_null")
 			if currentCol.NotNullName != nil {
-				conName = *currentCol.NotNullName
+				validName = *currentCol.NotNullName
 				if desiredCol.NotNullName != nil {
-					conName = *desiredCol.NotNullName
+					validName = *desiredCol.NotNullName
 				}
 			}
-			stmts = append(stmts, "ALTER TABLE "+fqtn+" VALIDATE CONSTRAINT "+model.Ident(conName)+";")
+			stmts = append(stmts, "ALTER TABLE "+fqtn+" VALIDATE CONSTRAINT "+model.Ident(validName)+";")
+		case !currentCol.NotNullNotValid && desiredCol.NotNullNotValid:
+			stmts = append(stmts, "ALTER TABLE "+fqtn+" ALTER COLUMN "+model.Ident(name)+" DROP NOT NULL;", addNotValid)
 		}
 	}
 	return stmts, added

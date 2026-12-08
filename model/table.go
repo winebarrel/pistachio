@@ -94,7 +94,9 @@ func (t Table) SQL() string {
 				} else if col.Default != nil && !IsSerialType(col.TypeName) {
 					q += " DEFAULT " + *col.Default
 				}
-				if col.NotNull && !col.Identity.IsIdentityColumn() {
+				// A NOT VALID NOT NULL cannot be spelled here, and
+				// NotValidConSQL adds it after the table.
+				if col.NotNull && !col.NotNullNotValid && !col.Identity.IsIdentityColumn() {
 					if col.NotNullName != nil {
 						q += " CONSTRAINT " + Ident(*col.NotNullName)
 					}
@@ -215,7 +217,9 @@ func (t Table) FoldedKeySQL() []string {
 }
 
 // NotValidConSQL renders the table's NOT VALID check constraints, each as its
-// own ALTER TABLE after the table. A partition child renders nothing:
+// own ALTER TABLE after the table, and then its NOT VALID NOT NULL
+// constraints. A NOT NULL takes no ONLY, which PostgreSQL refuses on a table
+// with children. A partition child renders nothing:
 // its unvalidated entries are the clones the parent's statement creates. An
 // INHERITS child carries only its own constraints, so it renders them the way
 // a plain table does; writing one inline would restore it validated.
@@ -230,7 +234,22 @@ func (t Table) NotValidConSQL() []string {
 		}
 		stmts = append(stmts, t.alterPrefix()+" ADD CONSTRAINT "+Ident(con.Name)+" "+con.Definition+" NOT VALID;")
 	}
+	for col := range t.Columns.Values() {
+		if col.NotNull && col.NotNullNotValid && !col.Identity.IsIdentityColumn() {
+			stmts = append(stmts, AddNotValidNotNullSQL(t.FQTN(), col.NotNullName, col.Name))
+		}
+	}
 	return stmts
+}
+
+// AddNotValidNotNullSQL renders ALTER TABLE ... ADD ... NOT NULL ... NOT VALID.
+// Without a name, PostgreSQL names the constraint itself.
+func AddNotValidNotNullSQL(fqtn string, name *string, col string) string {
+	sql := "ALTER TABLE " + fqtn + " ADD"
+	if name != nil {
+		sql += " CONSTRAINT " + Ident(*name)
+	}
+	return sql + " NOT NULL " + Ident(col) + " NOT VALID;"
 }
 
 // UsingIndexConSQL adds the constraints written USING INDEX with ALTER TABLE.

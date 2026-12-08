@@ -208,6 +208,16 @@ pista: error: cannot change the type of public.t.n: view public.v depends on it
 
 A trigger blocks the change even when the column is only in its `UPDATE OF` list. The change also applies to the table's partitions and `INHERITS` children, so a dependent on their copy of the column blocks it too. A view or a `BEGIN ATOMIC` routine that the same plan drops does not block it. A trigger, a policy or a generated column that the plan drops still blocks it, because those drops run after the type change. Indexes and constraints do not block it, because PostgreSQL rebuilds them. `SET DATA TYPE` resets storage and compression. So when the file names them, both are written again after it. A type change with no implicit or assignment cast needs a `USING` expression. See [`-- pista:retype-using`](directives.md#-pistaretype-using).
 
+On PostgreSQL 18, a `NOT NULL` can be `NOT VALID`. A column cannot write it, so the parser reads it from a `NOT NULL` table constraint written `NOT VALID`, as `dump` writes it after the table: `ALTER TABLE ... ADD [CONSTRAINT name] NOT NULL column NOT VALID`. On an older server, it is an error. As for a `CHECK`, a `NOT NULL` without `NOT VALID` is a validated one:
+
+| Change | DDL |
+|---|---|
+| Nullable to `NOT VALID` | `ALTER TABLE ... ADD CONSTRAINT ... NOT NULL ... NOT VALID` |
+| `NOT VALID` to validated | `ALTER TABLE ... VALIDATE CONSTRAINT` |
+| Validated to `NOT VALID` | `DROP NOT NULL` and `ADD CONSTRAINT ... NOT NULL ... NOT VALID` |
+
+An added constraint takes the column's `NOT NULL` name, or `<table>_<column>_not_null`. `--assume-validated` treats every `NOT NULL` as validated too.
+
 `DROP NOT NULL` runs after the table's constraint statements, so a primary key dropped in the same plan comes first. `DROP COLUMN` runs after the table's constraint, index, trigger, policy and comment statements.
 
 `SET NOT NULL` reads every row to check for NULLs. PostgreSQL skips this when the table has a validated `CHECK (col IS NOT NULL)`. So a CHECK constraint that the plan removes is dropped after the column statements, and `SET NOT NULL` runs while the CHECK still exists. If the table also has a type or collation change, the CHECK is dropped first, because `SET DATA TYPE` rebuilds the CHECK constraints on the column. With `--bulk-alter`, the two go into one `ALTER TABLE`. PostgreSQL then drops the CHECK before it checks the column, so it reads every row.

@@ -153,7 +153,7 @@ ALTER TABLE public.users VALIDATE CONSTRAINT users_email_not_null;
 
 The constraint takes the name the column gives it, as in `email text CONSTRAINT users_email_nn NOT NULL`. Without one, it is named `<table>_<column>_not_null`, the name PostgreSQL gives an unnamed `NOT NULL`. A name longer than 63 bytes is shortened the way PostgreSQL shortens a generated name. The constraint stays after the plan has run: it is the column's `NOT NULL`.
 
-If a row holds NULL, `VALIDATE CONSTRAINT` fails and the constraint stays as `NOT VALID`. Fix the rows and run `apply` again. While the directive is on the column, the next plan is `VALIDATE CONSTRAINT`. Without it, a `NOT VALID` `NOT NULL` is not validated, and the column plans clean against `NOT NULL`. `--assume-validated` leaves it alone too.
+If a row holds NULL, `VALIDATE CONSTRAINT` fails and the constraint stays as `NOT VALID`. Fix the rows and run `apply` again. The next plan is `VALIDATE CONSTRAINT`, since a desired `NOT NULL` that is not written `NOT VALID` is a validated one. See [Columns](objects.md#columns).
 
 The statements must run outside a transaction, for the reason given under `-- pista:not-null-via-check`. So `apply --with-tx` refuses the plan, and `apply --try-tx` runs it without a transaction. A plan that only validates runs in a transaction.
 

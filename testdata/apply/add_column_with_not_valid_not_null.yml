@@ -1,0 +1,22 @@
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL
+  );
+  INSERT INTO public.users VALUES (1);
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text
+  );
+  ALTER TABLE public.users ADD NOT NULL email NOT VALID;
+applied_sql: |
+  ALTER TABLE public.users ADD COLUMN email text;
+  ALTER TABLE public.users ADD CONSTRAINT users_email_not_null NOT NULL email NOT VALID;
+applied: |
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text
+  );
+  ALTER TABLE public.users ADD NOT NULL email NOT VALID;

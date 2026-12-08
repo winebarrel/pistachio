@@ -92,10 +92,10 @@ type Column struct {
 	SerialSequence *string `json:"serial_sequence"`
 	NotNull        bool    `json:"not_null"`
 	NotNullName    *string `json:"not_null_name"`
-	// NotNullNotValid is set by the catalog when the column's NOT NULL
-	// constraint is NOT VALID, which PostgreSQL 18 allows. The column still
-	// reads as NotNull: new rows are checked, and only the existing ones are
-	// not.
+	// NotNullNotValid is set when the column's NOT NULL constraint is NOT
+	// VALID, which PostgreSQL 18 allows: by the catalog, and by the parser for
+	// a NOT NULL table constraint written NOT VALID. The column still reads as
+	// NotNull: new rows are checked, and only the existing ones are not.
 	NotNullNotValid bool           `json:"not_null_not_valid"`
 	Default         *string        `json:"default"`
 	Identity        ColumnIdentity `json:"identity"`

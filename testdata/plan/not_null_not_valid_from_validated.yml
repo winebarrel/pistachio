@@ -1,0 +1,19 @@
+# Nothing removes the validated flag, so the NOT NULL is dropped and added
+# back NOT VALID, as for a CHECK.
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  ALTER TABLE public.users ADD NOT NULL email NOT VALID;
+plan: |
+  ALTER TABLE public.users ALTER COLUMN email DROP NOT NULL;
+  ALTER TABLE public.users ADD CONSTRAINT users_email_not_null NOT NULL email NOT VALID;
