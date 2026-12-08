@@ -1120,7 +1120,7 @@ func assumeValidatedConstraints(
 // setNotNullRoute applies --not-null-via-check and --not-null-via-not-valid to
 // every desired column, and refuses a column that would take both routes. The
 // NOT VALID route needs PostgreSQL 18, so on an older server it refuses the
-// flag and the directive.
+// flag and the directive, and a NOT NULL the desired side writes NOT VALID.
 func setNotNullRoute(desiredTables *orderedmap.Map[string, *model.Table], options *diffAllOptions) error {
 	const notValidMinVersion = 18
 	oldServer := options.ServerVersion > 0 && options.ServerVersion < notValidMinVersion
@@ -1137,6 +1137,8 @@ func setNotNullRoute(desiredTables *orderedmap.Map[string, *model.Table], option
 				return fmt.Errorf("%s: -- pista:not-null-via-check cannot be used with --not-null-via-not-valid", where)
 			case col.NotNullViaNotValid && oldServer:
 				return fmt.Errorf("%s: -- pista:not-null-via-not-valid requires PostgreSQL %d or later (the server is %d)", where, notValidMinVersion, options.ServerVersion)
+			case col.NotNullNotValid && oldServer:
+				return fmt.Errorf("%s: a NOT VALID NOT NULL requires PostgreSQL %d or later (the server is %d)", where, notValidMinVersion, options.ServerVersion)
 			}
 			if options.NotNullViaCheck {
 				col.NotNullViaCheck = true

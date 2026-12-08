@@ -1812,8 +1812,10 @@ func supportsConstraintAttrs(con *pg_query.Constraint) bool {
 
 // foldNotNullConstraint reads a NOT NULL written as a table constraint, as
 // PostgreSQL 18 takes it, into the column it names. PostgreSQL merges it with
-// a NOT NULL on the column the same way, and refuses two names. The model has
-// no place for NOT VALID or NO INHERIT.
+// a NOT NULL on the column the same way, and refuses two names. NOT VALID
+// leaves the column's NOT NULL unvalidated, unless the column is NOT NULL
+// already: PostgreSQL then keeps the validated one. The model has no place for
+// NO INHERIT.
 func foldNotNullConstraint(table *model.Table, con *pg_query.Constraint) error {
 	fail := func(msg string) error {
 		return &locatedError{msg: msg, offset: int(con.Location)}
@@ -1825,9 +1827,6 @@ func foldNotNullConstraint(table *model.Table, con *pg_query.Constraint) error {
 	if con.IsNoInherit {
 		return fail("column " + colName + ": NOT NULL NO INHERIT is not supported")
 	}
-	if con.SkipValidation {
-		return fail("table " + table.Name + ": a NOT VALID NOT NULL is not supported")
-	}
 	col, ok := table.Columns.GetOk(colName)
 	if !ok {
 		return fail(`column "` + colName + `" of relation "` + table.Name + `" does not exist`)
@@ -1838,6 +1837,9 @@ func foldNotNullConstraint(table *model.Table, con *pg_query.Constraint) error {
 		}
 		name := con.Conname
 		col.NotNullName = &name
+	}
+	if con.SkipValidation && !col.NotNull {
+		col.NotNullNotValid = true
 	}
 	col.NotNull = true
 	return nil

@@ -38,7 +38,7 @@ func TestParseSQL_NotNullTableConstraint(t *testing.T) {
 }
 
 // The errors for a column that does not exist and for two names are the ones
-// PostgreSQL 18 raises. NOT VALID and NO INHERIT have no place in the model.
+// PostgreSQL 18 raises. NO INHERIT has no place in the model.
 func TestParseSQL_NotNullTableConstraintError(t *testing.T) {
 	tests := []struct {
 		sql string
@@ -65,10 +65,6 @@ func TestParseSQL_NotNullTableConstraintError(t *testing.T) {
 			`column "b" of relation "t" does not exist`,
 		},
 		{
-			"CREATE TABLE public.t (a integer);\nALTER TABLE public.t ADD CONSTRAINT t_a_nn NOT NULL a NOT VALID;",
-			"table t: a NOT VALID NOT NULL is not supported",
-		},
-		{
 			"CREATE TABLE public.t (a integer, CONSTRAINT t_a_nn NOT NULL a NO INHERIT);",
 			"column a: NOT NULL NO INHERIT is not supported",
 		},
@@ -78,6 +74,33 @@ func TestParseSQL_NotNullTableConstraintError(t *testing.T) {
 		t.Run(tt.sql, func(t *testing.T) {
 			_, err := parseSQLNoFile(tt.sql, "public")
 			assert.EqualError(t, err, tt.err)
+		})
+	}
+}
+
+// NOT VALID marks the column's NOT NULL unvalidated, the way ALTER TABLE ...
+// ADD leaves it. On a column that is NOT NULL already, PostgreSQL keeps the
+// validated one, and so does the parser.
+func TestParseSQL_NotNullTableConstraintNotValid(t *testing.T) {
+	tests := []struct {
+		sql      string
+		notValid bool
+		name     *string
+	}{
+		{"CREATE TABLE public.t (a integer);\nALTER TABLE public.t ADD CONSTRAINT t_a_nn NOT NULL a NOT VALID;", true, new("t_a_nn")},
+		{"CREATE TABLE public.t (a integer);\nALTER TABLE public.t ADD NOT NULL a NOT VALID;", true, nil},
+		{"CREATE TABLE public.t (a integer, CONSTRAINT t_a_nn NOT NULL a NOT VALID);", true, new("t_a_nn")},
+		{"CREATE TABLE public.t (a integer NOT NULL);\nALTER TABLE public.t ADD NOT NULL a NOT VALID;", false, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.sql, func(t *testing.T) {
+			result, err := parseSQLNoFile(tt.sql, "public")
+			require.NoError(t, err)
+			col := result.Tables.Get("public.t").Columns.Get("a")
+			assert.True(t, col.NotNull)
+			assert.Equal(t, tt.notValid, col.NotNullNotValid)
+			assert.Equal(t, tt.name, col.NotNullName)
 		})
 	}
 }

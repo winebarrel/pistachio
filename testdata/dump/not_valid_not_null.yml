@@ -1,0 +1,28 @@
+# The NOT NULL of a column is written NOT VALID after the table, the way
+# pg_dump writes it, so the restore leaves it unvalidated.
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      name text,
+      note text,
+      CONSTRAINT users_pkey PRIMARY KEY (id),
+      CONSTRAINT users_id_check CHECK (id > 0)
+  );
+  ALTER TABLE public.users ADD NOT NULL email NOT VALID;
+  ALTER TABLE public.users ADD CONSTRAINT users_name_nn NOT NULL name NOT VALID;
+  ALTER TABLE public.users ADD CONSTRAINT users_note_check CHECK (note <> '') NOT VALID;
+dump: |
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      name text,
+      note text,
+      CONSTRAINT users_pkey PRIMARY KEY (id),
+      CONSTRAINT users_id_check CHECK (id > 0)
+  );
+  ALTER TABLE ONLY public.users ADD CONSTRAINT users_note_check CHECK (note <> ''::text) NOT VALID;
+  ALTER TABLE public.users ADD NOT NULL email NOT VALID;
+  ALTER TABLE public.users ADD CONSTRAINT users_name_nn NOT NULL name NOT VALID;
