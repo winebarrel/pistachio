@@ -53,6 +53,17 @@ CREATE TABLE public.posts (id integer NOT NULL);`
 		assert.Equal(t, "public.old_posts", dirs[result.Stmts[1].StmtLocation])
 	})
 
+	t.Run("directive after an empty statement", func(t *testing.T) {
+		sql := `CREATE TABLE public.users (id integer NOT NULL);;
+-- pista:renamed-from public.old_posts
+CREATE TABLE public.posts (id integer NOT NULL);`
+		result, err := pgast.Parse(sql)
+		require.NoError(t, err)
+		dirs := extractStmtDirectives(sql, result.Stmts)
+		assert.Len(t, dirs, 1)
+		assert.Equal(t, "public.old_posts", dirs[result.Stmts[1].StmtLocation])
+	})
+
 	t.Run("directive with extra whitespace", func(t *testing.T) {
 		sql := `  -- pista:renamed-from  public.old_name
 CREATE TABLE public.users (id integer NOT NULL);`

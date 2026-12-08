@@ -55,6 +55,29 @@ func TestParse_LeadingCommentsBelongToStatement(t *testing.T) {
 	}, got)
 }
 
+// libpg_query does not count an empty statement in the one before it, so a
+// statement after ";;" would otherwise start at the second semicolon.
+func TestParse_EmptyStatement(t *testing.T) {
+	sql := ";SELECT 1;;\n-- a\nSELECT 2 /* ; */;\n;-- b\nSELECT 3"
+	result, err := pgast.Parse(sql)
+	require.NoError(t, err)
+	require.Len(t, result.Stmts, 3)
+
+	var got []string
+	for _, stmt := range result.Stmts {
+		end := stmt.StmtLocation + stmt.StmtLen
+		if stmt.StmtLen == 0 {
+			end = int32(len(sql))
+		}
+		got = append(got, sql[stmt.StmtLocation:end])
+	}
+	assert.Equal(t, []string{
+		"SELECT 1",
+		"\n-- a\nSELECT 2 /* ; */",
+		"-- b\nSELECT 3",
+	}, got)
+}
+
 func TestParse_Error(t *testing.T) {
 	_, err := pgast.Parse("SELEC 1")
 	require.Error(t, err)

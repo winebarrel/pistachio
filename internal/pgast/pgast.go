@@ -20,17 +20,30 @@ var ParseTreeVersion = func() int32 {
 }()
 
 // Parse parses sql like pg_query.Parse, but each statement's StmtLocation
-// starts right after the semicolon that ends the statement before it, so the
-// blank lines and comments before a statement are part of it. The directives
-// are read from there. pg_query starts a statement at its first token.
+// starts right after the last semicolon before it, so the blank lines and
+// comments before a statement are part of it. The directives are read from
+// there. pg_query starts a statement at its first token.
 func Parse(sql string) (*pg_query.ParseResult, error) {
 	result, err := pg_query.Parse(sql, pg_query.ParseDefault)
 	if err != nil {
 		return nil, err
 	}
 
-	var start int32
+	var prevEnd int32
 	for _, stmt := range result.Stmts {
+		// The gap holds only comments and semicolons: the one that ends the
+		// statement before, and those of empty statements.
+		start := prevEnd
+		scan, err := pg_query.Scan(sql[prevEnd:stmt.StmtLocation])
+		if err != nil {
+			return nil, err
+		}
+		for _, tok := range scan.Tokens {
+			if tok.Token == pg_query.Token_ASCII_59 {
+				start = prevEnd + tok.End
+			}
+		}
+
 		end := stmt.StmtLocation + stmt.StmtLen
 		stmt.StmtLocation = start
 		// A StmtLen of 0 is a final statement with no semicolon, which runs
@@ -38,8 +51,7 @@ func Parse(sql string) (*pg_query.ParseResult, error) {
 		if stmt.StmtLen != 0 {
 			stmt.StmtLen = end - start
 		}
-		// StmtLen stops before the semicolon.
-		start = end + 1
+		prevEnd = end
 	}
 
 	return result, nil

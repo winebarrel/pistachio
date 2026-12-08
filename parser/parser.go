@@ -1186,7 +1186,7 @@ func parseColumnDef(cd *pg_query.ColumnDef) (*model.Column, error) {
 			// names neither kind gets. Only STORED is read; the catalog form
 			// is 's'.
 			if con.GeneratedKind == "v" {
-				return nil, &locatedError{msg: "column " + cd.Colname + ": a VIRTUAL generated column is not supported", offset: int(con.Location)}
+				return nil, &locatedError{msg: "column " + cd.Colname + ": a VIRTUAL generated column is not supported (write STORED)", offset: int(con.Location)}
 			}
 			col.Generated = model.ColumnGenerated('s')
 			if con.RawExpr != nil {

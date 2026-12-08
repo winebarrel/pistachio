@@ -201,6 +201,8 @@ Neither transition needs new syntax. A `RENAME CONSTRAINT` after the
 PG18's NOT NULL table constraint, as in
 `ALTER TABLE ... ADD CONSTRAINT name NOT NULL col`, is an error in a desired
 file. The model keeps NOT NULL on the column.
+[PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md) lists
+the other PostgreSQL 18 syntax and what pistachio does with each form.
 
 A second limitation: the catalog treats a NOT NULL name as no name only when
 it equals the name PostgreSQL gives an unnamed one, `<table>_<column>_not_null`,

@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-* Parse desired files with the PostgreSQL 18 grammar (pg_query_go v18). Syntax added in PostgreSQL 18, such as `NOT ENFORCED` and `WITHOUT OVERLAPS`, no longer fails the parse.
+* Parse desired files with the PostgreSQL 18 grammar (pg_query_go v18). Syntax added in PostgreSQL 18, such as `NOT ENFORCED` and `WITHOUT OVERLAPS`, no longer fails the parse, but whether it plans clean is not verified.
 
 * A `NOT NULL` table constraint and a `VIRTUAL` generated column are errors in a desired file.
 

@@ -220,11 +220,11 @@ func TestParseSQL_UnsupportedPG18SyntaxIsError(t *testing.T) {
 		},
 		{
 			"CREATE TABLE public.t (a integer, b integer GENERATED ALWAYS AS (a * 2) VIRTUAL);",
-			"column b: a VIRTUAL generated column is not supported",
+			"column b: a VIRTUAL generated column is not supported (write STORED)",
 		},
 		{
 			"CREATE TABLE public.t (a integer, b integer GENERATED ALWAYS AS (a * 2));",
-			"column b: a VIRTUAL generated column is not supported",
+			"column b: a VIRTUAL generated column is not supported (write STORED)",
 		},
 	} {
 		_, err := parseSQLNoFile(tc.sql, "public")
