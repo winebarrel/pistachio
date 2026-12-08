@@ -120,6 +120,7 @@ var conformanceCases = []conformanceCase{
 	{sql: "CREATE EXTENSION pgcrypto", code: refused, msg: "unsupported statement: CreateExtension"},
 	{sql: "CREATE MATERIALIZED VIEW probe_x AS SELECT 1", code: refused, msg: "unsupported statement: CreateTableAs"},
 	{sql: "CREATE TABLE probe_a (id bigint PRIMARY KEY, c text, n bigint GENERATED ALWAYS AS IDENTITY (CACHE 1))", undo: "DROP TABLE probe_a"},
+	{sql: "CREATE TABLE probe_a (id bigint, c text, n int, PRIMARY KEY (id) INCLUDE (c))", undo: "DROP TABLE probe_a"},
 	{sql: "CREATE SEQUENCE probe_s CACHE 1", undo: "DROP SEQUENCE probe_s"},
 	{sql: "COMMENT ON TABLE probe_t IS 'x'", undo: "COMMENT ON TABLE probe_t IS NULL"},
 

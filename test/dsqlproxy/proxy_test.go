@@ -147,6 +147,14 @@ func TestProxy_Catalog(t *testing.T) {
 	require.NoError(t, conn.QueryRow(ctx, "SELECT pg_catalog.pg_get_constraintdef(oid) FROM pg_catalog.pg_constraint WHERE conname = 't_pkey'").Scan(&def))
 	assert.Equal(t, "PRIMARY KEY (id) INCLUDE (name, n)", def)
 
+	// An INCLUDE written on a primary key is replaced by every other column.
+	// One written on a unique constraint is kept as it is.
+	exec(t, conn, "CREATE TABLE u (id bigint, a int, b int, c int, PRIMARY KEY (id) INCLUDE (a), UNIQUE (b) INCLUDE (c))")
+	require.NoError(t, conn.QueryRow(ctx, "SELECT pg_catalog.pg_get_constraintdef(oid) FROM pg_catalog.pg_constraint WHERE conname = 'u_pkey'").Scan(&def))
+	assert.Equal(t, "PRIMARY KEY (id) INCLUDE (a, b, c)", def)
+	require.NoError(t, conn.QueryRow(ctx, "SELECT pg_catalog.pg_get_constraintdef(oid) FROM pg_catalog.pg_constraint WHERE conname = 'u_b_c_key'").Scan(&def))
+	assert.Equal(t, "UNIQUE (b) INCLUDE (c)", def)
+
 	require.NoError(t, conn.QueryRow(ctx, "SELECT pg_catalog.pg_get_indexdef(c.oid) FROM pg_catalog.pg_class c WHERE c.relname = 't_name_idx'").Scan(&def))
 	assert.Equal(t, "CREATE INDEX t_name_idx ON public.t USING btree_index (name)", def)
 

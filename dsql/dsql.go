@@ -39,19 +39,7 @@ func NormalizeCurrent(tables *orderedmap.Map[string, *model.Table]) {
 			col.Compression = ""
 		}
 
-		for con := range t.Constraints.Values() {
-			if !con.Type.IsPrimaryKeyConstraint() {
-				continue
-			}
-			result, pk, err := pgast.ParseConstraintDefStrict(con.Definition)
-			if err != nil {
-				continue
-			}
-			pk.Including = nil
-			if def, err := pgast.DeparseConstraintDef(result); err == nil {
-				con.Definition = def
-			}
-		}
+		dropPrimaryKeyInclude(t)
 
 		for idx := range t.Indexes.Values() {
 			result, err := pg_query.Parse(idx.Definition, pg_query.ParseDefault)
@@ -66,6 +54,32 @@ func NormalizeCurrent(tables *orderedmap.Map[string, *model.Table]) {
 			if def, err := pg_query.Deparse(result); err == nil {
 				idx.Definition = def
 			}
+		}
+	}
+}
+
+// NormalizeDesired drops a primary key's INCLUDE from the desired side. DSQL
+// gives a primary key every other column as INCLUDE whatever the statement
+// wrote, so the INCLUDE a schema writes has no effect, and NormalizeCurrent
+// drops the one DSQL reports.
+func NormalizeDesired(tables *orderedmap.Map[string, *model.Table]) {
+	for t := range tables.Values() {
+		dropPrimaryKeyInclude(t)
+	}
+}
+
+func dropPrimaryKeyInclude(t *model.Table) {
+	for con := range t.Constraints.Values() {
+		if !con.Type.IsPrimaryKeyConstraint() {
+			continue
+		}
+		result, pk, err := pgast.ParseConstraintDefStrict(con.Definition)
+		if err != nil {
+			continue
+		}
+		pk.Including = nil
+		if def, err := pgast.DeparseConstraintDef(result); err == nil {
+			con.Definition = def
 		}
 	}
 }

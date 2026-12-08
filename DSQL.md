@@ -134,7 +134,8 @@ Tables and constraints:
   dumps back as `PRIMARY KEY (id) INCLUDE (name, email)`. Without the
   engine, pistachio treats this as a diff, and it re-plans
   `ALTER TABLE ... DROP CONSTRAINT ...; ALTER TABLE ... ADD CONSTRAINT ...`
-  on every run. `--engine dsql` drops the `INCLUDE` from the current side.
+  on every run. `--engine dsql` drops a primary key's `INCLUDE` from both
+  sides.
 - That generated fix cannot be applied either. DSQL rejects
   `ALTER TABLE ... DROP CONSTRAINT` on a primary key
   (`unsupported ALTER TABLE DROP CONSTRAINT statement`, SQLSTATE 0A000),
@@ -295,3 +296,12 @@ Findings of 2026-11-21, after PL/pgSQL support (AWS release of 2026-11-19):
   `trigger` can be created.
 - Two `CREATE FUNCTION` statements in one simple query string fail like two
   DDL statements in one transaction.
+
+Findings of 2026-12-09, on a primary key's INCLUDE:
+- `PRIMARY KEY (...) INCLUDE (...)` in `CREATE TABLE` works with a notice,
+  `primary key constraints in Aurora DSQL automatically include all
+  columns`. The written `INCLUDE` is replaced by every non-key column, as
+  for any primary key, so it has no effect. `INCLUDE` listing every non-key
+  column is what the catalog reports. `--engine dsql` drops a primary key's
+  `INCLUDE` from the desired side as well as from the current one, so a
+  schema that writes one plans clean and creates the table without it.

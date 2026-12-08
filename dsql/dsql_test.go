@@ -79,6 +79,35 @@ func TestNormalizeCurrent(t *testing.T) {
 	assert.Equal(t, "CREATE INDEX users_tags_idx ON public.users USING gin (tags)", users.Indexes.Get("public.users_tags_idx").Definition)
 }
 
+// The desired side loses a primary key's INCLUDE, whatever it lists. Nothing
+// else changes.
+func TestNormalizeDesired(t *testing.T) {
+	cons := orderedmap.New[string, *model.Constraint]()
+	cons.Set("users_pkey", &model.Constraint{Name: "users_pkey", Type: 'p', Definition: "PRIMARY KEY (id) INCLUDE (name)"})
+	cons.Set("users_name_key", &model.Constraint{Name: "users_name_key", Type: 'u', Definition: "UNIQUE (name) INCLUDE (email)"})
+	idxs := orderedmap.New[string, *model.Index]()
+	idxs.Set("public.users_name_idx", &model.Index{
+		Schema:     "public",
+		Name:       "users_name_idx",
+		Table:      "users",
+		Definition: "CREATE INDEX users_name_idx ON public.users USING btree (name) INCLUDE (email)",
+	})
+	tables := orderedmap.New[string, *model.Table]()
+	tables.Set("public.users", &model.Table{
+		Schema:      "public",
+		Name:        "users",
+		Columns:     orderedmap.New[string, *model.Column](),
+		Constraints: cons,
+		Indexes:     idxs,
+	})
+
+	dsql.NormalizeDesired(tables)
+
+	assert.Equal(t, "PRIMARY KEY (id)", cons.Get("users_pkey").Definition)
+	assert.Equal(t, "UNIQUE (name) INCLUDE (email)", cons.Get("users_name_key").Definition)
+	assert.Equal(t, "CREATE INDEX users_name_idx ON public.users USING btree (name) INCLUDE (email)", idxs.Get("public.users_name_idx").Definition)
+}
+
 func TestNormalizeCurrentNoIndexesOrConstraints(t *testing.T) {
 	tables := orderedmap.New[string, *model.Table]()
 	tables.Set("public.t", &model.Table{
