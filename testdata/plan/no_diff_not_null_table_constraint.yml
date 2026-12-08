@@ -1,0 +1,24 @@
+# A NOT NULL written as a table constraint, in CREATE TABLE or in a later
+# ALTER TABLE, reads as the NOT NULL on the column, so it plans clean
+# against the same columns.
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text CONSTRAINT users_email_nn NOT NULL,
+      name text NOT NULL,
+      nickname text CONSTRAINT users_nickname_nn NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer,
+      email text,
+      name text,
+      nickname text,
+      CONSTRAINT users_pkey PRIMARY KEY (id),
+      CONSTRAINT users_email_nn NOT NULL email,
+      NOT NULL name
+  );
+  ALTER TABLE ONLY public.users ADD CONSTRAINT users_nickname_nn NOT NULL nickname;
+plan: ""

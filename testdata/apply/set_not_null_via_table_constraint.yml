@@ -1,0 +1,25 @@
+# A NOT NULL table constraint on a column that exists is SET NOT NULL, as a
+# NOT NULL on the column is.
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id),
+      NOT NULL email
+  );
+applied_sql: |
+  ALTER TABLE public.users ALTER COLUMN email SET NOT NULL;
+applied: |
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );

@@ -206,18 +206,10 @@ func TestParseSQL_CreateTableOfIsError(t *testing.T) {
 }
 
 // The parser reads PostgreSQL 18 syntax that the model has no place for. A
-// NOT NULL table constraint and a NOT NULL NO INHERIT are errors, so that
-// they are not read as a nullable column or an inherited NOT NULL.
+// NOT NULL NO INHERIT is an error, so that it is not read as an inherited
+// NOT NULL.
 func TestParseSQL_UnsupportedPG18SyntaxIsError(t *testing.T) {
 	for _, tc := range []struct{ sql, err string }{
-		{
-			"CREATE TABLE public.t (a integer, CONSTRAINT t_a_nn NOT NULL a);",
-			"table t: a NOT NULL table constraint is not supported (write NOT NULL on the column)",
-		},
-		{
-			"CREATE TABLE public.t (a integer);\nALTER TABLE public.t ADD CONSTRAINT t_a_nn NOT NULL a;",
-			"table t: a NOT NULL table constraint is not supported (write NOT NULL on the column)",
-		},
 		{
 			"CREATE TABLE public.t (a integer NOT NULL NO INHERIT);",
 			"column a: NOT NULL NO INHERIT is not supported",

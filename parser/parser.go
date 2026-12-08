@@ -789,6 +789,11 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			applyAlterTableRLS(as, t)
 			applyAlterTableTriggerState(as, t)
 			applyAlterTableColumnStorage(as, t)
+			if !t.Ignore {
+				if err := foldAlterTableNotNulls(as, t); err != nil {
+					return nil, err
+				}
+			}
 
 			unnamed := unnamedConstraints(as)
 			cons, fks, err := parseAlterTableConstraints(as, defaultSchema)
@@ -999,6 +1004,9 @@ func parseCreateStmt(cs *pg_query.CreateStmt, defaultSchema string) (*model.Tabl
 		}
 	}
 
+	// A NOT NULL table constraint can come before its column, so it is
+	// folded in after all elements are read.
+	var notNulls []*pg_query.Constraint
 	for _, elt := range cs.TableElts {
 		switch {
 		case elt.GetColumnDef() != nil:
@@ -1018,7 +1026,10 @@ func parseCreateStmt(cs *pg_query.CreateStmt, defaultSchema string) (*model.Tabl
 
 		case elt.GetConstraint() != nil:
 			con := elt.GetConstraint()
-			if con.Contype == pg_query.ConstrType_CONSTR_FOREIGN {
+			switch con.Contype {
+			case pg_query.ConstrType_CONSTR_NOTNULL:
+				notNulls = append(notNulls, con)
+			case pg_query.ConstrType_CONSTR_FOREIGN:
 				fk, err := parseInlineForeignKey(con, schema, cs.Relation.Relname, defaultSchema)
 				if err != nil {
 					return nil, err
@@ -1026,7 +1037,7 @@ func parseCreateStmt(cs *pg_query.CreateStmt, defaultSchema string) (*model.Tabl
 				if err := setUnique(table.ForeignKeys, fk.Name, "foreign key", fk, table.FQTN(), con.Location); err != nil {
 					return nil, err
 				}
-			} else {
+			default:
 				constraint, err := parseTableConstraint(con, table.Name)
 				if err != nil {
 					return nil, err
@@ -1037,6 +1048,12 @@ func parseCreateStmt(cs *pg_query.CreateStmt, defaultSchema string) (*model.Tabl
 					}
 				}
 			}
+		}
+	}
+
+	for _, con := range notNulls {
+		if err := foldNotNullConstraint(table, con); err != nil {
+			return nil, err
 		}
 	}
 
@@ -1788,13 +1805,40 @@ func supportsConstraintAttrs(con *pg_query.Constraint) bool {
 	return false
 }
 
-func parseTableConstraint(con *pg_query.Constraint, tableName string) (*model.Constraint, error) {
-	// PostgreSQL 18 accepts NOT NULL as a table constraint. The model keeps
-	// NOT NULL on the column, so reading it here would lose it.
-	if con.Contype == pg_query.ConstrType_CONSTR_NOTNULL {
-		return nil, &locatedError{msg: "table " + tableName + ": a NOT NULL table constraint is not supported (write NOT NULL on the column)", offset: int(con.Location)}
+// foldNotNullConstraint reads a NOT NULL written as a table constraint, as
+// PostgreSQL 18 takes it, into the column it names. PostgreSQL merges it with
+// a NOT NULL on the column the same way, and refuses two names. The model has
+// no place for NOT VALID or NO INHERIT.
+func foldNotNullConstraint(table *model.Table, con *pg_query.Constraint) error {
+	fail := func(msg string) error {
+		return &locatedError{msg: msg, offset: int(con.Location)}
 	}
+	var colName string
+	if len(con.Keys) == 1 {
+		colName = con.Keys[0].GetString_().GetSval()
+	}
+	if con.IsNoInherit {
+		return fail("column " + colName + ": NOT NULL NO INHERIT is not supported")
+	}
+	if con.SkipValidation {
+		return fail("table " + table.Name + ": a NOT VALID NOT NULL is not supported")
+	}
+	col, ok := table.Columns.GetOk(colName)
+	if !ok {
+		return fail(`column "` + colName + `" of relation "` + table.Name + `" does not exist`)
+	}
+	if con.Conname != "" {
+		if col.NotNullName != nil && *col.NotNullName != con.Conname {
+			return fail(`conflicting not-null constraint names "` + *col.NotNullName + `" and "` + con.Conname + `"`)
+		}
+		name := con.Conname
+		col.NotNullName = &name
+	}
+	col.NotNull = true
+	return nil
+}
 
+func parseTableConstraint(con *pg_query.Constraint, tableName string) (*model.Constraint, error) {
 	if con.Conname == "" {
 		if con.Indexname != "" {
 			// ADD UNIQUE USING INDEX without CONSTRAINT: PostgreSQL names
@@ -2805,6 +2849,23 @@ func parseCommentOnType(cs *pg_query.CommentStmt, defaultSchema string, enums *o
 	}
 }
 
+// foldAlterTableNotNulls reads each NOT NULL that an ALTER TABLE adds as a
+// table constraint onto the column it names.
+func foldAlterTableNotNulls(as *pg_query.AlterTableStmt, t *model.Table) error {
+	for _, cmdNode := range as.Cmds {
+		cmd := cmdNode.GetAlterTableCmd()
+		if cmd == nil || cmd.Subtype != pg_query.AlterTableType_AT_AddConstraint {
+			continue
+		}
+		if con := cmd.Def.GetConstraint(); con.GetContype() == pg_query.ConstrType_CONSTR_NOTNULL {
+			if err := foldNotNullConstraint(t, con); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // parseAlterTableConstraints collects every ADD CONSTRAINT subcommand of an
 // ALTER TABLE statement. PostgreSQL accepts comma-separated actions in one
 // statement, so a single statement can declare several constraints.
@@ -2824,6 +2885,11 @@ func parseAlterTableConstraints(as *pg_query.AlterTableStmt, defaultSchema strin
 		}
 		con := cmd.Def.GetConstraint()
 		if con == nil {
+			continue
+		}
+
+		// foldAlterTableNotNulls reads a NOT NULL onto its column.
+		if con.Contype == pg_query.ConstrType_CONSTR_NOTNULL {
 			continue
 		}
 
