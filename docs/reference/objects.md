@@ -167,7 +167,7 @@ The parser reads the column definitions of `CREATE TABLE`:
 - the type
 - `COLLATE`
 - `DEFAULT`
-- `NOT NULL`, with an optional constraint name
+- `NOT NULL`, with an optional constraint name. On PostgreSQL 18 it can also be written as a table constraint, `[CONSTRAINT name] NOT NULL column`, in `CREATE TABLE` or in a later `ALTER TABLE ... ADD`. It reads as the `NOT NULL` on the column, and two different names for one column are an error, as in PostgreSQL.
 - `GENERATED ... AS IDENTITY`, with its sequence options
 - `GENERATED ALWAYS AS (...) STORED` and, on PostgreSQL 18, `GENERATED ALWAYS AS (...) VIRTUAL`. A generated column that names neither kind is `VIRTUAL`, as on PostgreSQL 18.
 - `STORAGE` and `COMPRESSION`

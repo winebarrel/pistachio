@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+* A `NOT NULL` table constraint (PostgreSQL 18), `[CONSTRAINT name] NOT NULL column` in `CREATE TABLE` or in `ALTER TABLE ... ADD`, is read from a desired file as the `NOT NULL` on the column. It used to be an error.
+
 * A `VIRTUAL` generated column (PostgreSQL 18) is read from a desired file, and so is a generated column that names neither `STORED` nor `VIRTUAL`, which PostgreSQL 18 makes virtual. Both used to be errors, so a `dump` with a virtual column did not plan clean. A change between `STORED` and `VIRTUAL`, or of a virtual column's expression, is an error, as it is for a stored column.
 
 ## [1.91.0] - 2026-12-08

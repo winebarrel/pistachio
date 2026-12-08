@@ -199,8 +199,8 @@ Neither transition needs new syntax. A `RENAME CONSTRAINT` after the
 `SET NOT NULL` gives the first transition the desired name. A
 `RENAME CONSTRAINT` to the name that PostgreSQL would choose covers the second.
 PG18's NOT NULL table constraint, as in
-`ALTER TABLE ... ADD CONSTRAINT name NOT NULL col`, is an error in a desired
-file. The model keeps NOT NULL on the column.
+`ALTER TABLE ... ADD CONSTRAINT name NOT NULL col`, is read as the NOT NULL on
+the column, so it plans as one.
 [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md) lists
 the other PostgreSQL 18 syntax and what pistachio does with each form.
 
