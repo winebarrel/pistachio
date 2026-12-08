@@ -297,13 +297,7 @@ Findings of 2026-11-21, after PL/pgSQL support (AWS release of 2026-11-19):
 - Two `CREATE FUNCTION` statements in one simple query string fail like two
   DDL statements in one transaction.
 
-Findings of 2026-12-09, on INCLUDE:
-- `CREATE INDEX ASYNC ... INCLUDE (...)`, `CREATE UNIQUE INDEX ASYNC ...
-  INCLUDE (...)` and `UNIQUE (...) INCLUDE (...)` in `CREATE TABLE` work.
-  The catalog reports the `INCLUDE` as written, so pistachio plans, applies
-  and dumps them without drift. A changed `INCLUDE` on a unique constraint
-  is applied with `ADD CONSTRAINT ... UNIQUE USING INDEX`, which works with
-  an index that has `INCLUDE`.
+Findings of 2026-12-09, on a primary key's INCLUDE:
 - `PRIMARY KEY (...) INCLUDE (...)` in `CREATE TABLE` works with a notice,
   `primary key constraints in Aurora DSQL automatically include all
   columns`. The written `INCLUDE` is replaced by every non-key column, as

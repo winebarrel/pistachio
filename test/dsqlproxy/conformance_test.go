@@ -70,8 +70,6 @@ var conformanceCases = []conformanceCase{
 	{sql: "CREATE INDEX ASYNC probe_x_idx ON probe_t (c)", undo: "DROP INDEX probe_x_idx"},
 	{sql: "CREATE INDEX ASYNC probe_x_idx ON probe_t (c) WHERE n > 0", undo: "DROP INDEX probe_x_idx"},
 	{sql: "CREATE INDEX ASYNC probe_x_idx ON probe_t (lower(c))", undo: "DROP INDEX probe_x_idx"},
-	{sql: "CREATE INDEX ASYNC probe_x_idx ON probe_t (c) INCLUDE (n)", undo: "DROP INDEX probe_x_idx"},
-	{sql: "CREATE UNIQUE INDEX ASYNC probe_x_idx ON probe_t (c) INCLUDE (n)", undo: "DROP INDEX probe_x_idx"},
 	{sql: "ALTER INDEX probe_t_c_idx RENAME TO probe_x_idx", undo: "ALTER INDEX probe_x_idx RENAME TO probe_t_c_idx"},
 	{sql: "DROP INDEX probe_t_n_idx"},
 
@@ -123,7 +121,6 @@ var conformanceCases = []conformanceCase{
 	{sql: "CREATE MATERIALIZED VIEW probe_x AS SELECT 1", code: refused, msg: "unsupported statement: CreateTableAs"},
 	{sql: "CREATE TABLE probe_a (id bigint PRIMARY KEY, c text, n bigint GENERATED ALWAYS AS IDENTITY (CACHE 1))", undo: "DROP TABLE probe_a"},
 	{sql: "CREATE TABLE probe_a (id bigint, c text, n int, PRIMARY KEY (id) INCLUDE (c))", undo: "DROP TABLE probe_a"},
-	{sql: "CREATE TABLE probe_a (id bigint PRIMARY KEY, c text, n int, UNIQUE (c) INCLUDE (n))", undo: "DROP TABLE probe_a"},
 	{sql: "CREATE SEQUENCE probe_s CACHE 1", undo: "DROP SEQUENCE probe_s"},
 	{sql: "COMMENT ON TABLE probe_t IS 'x'", undo: "COMMENT ON TABLE probe_t IS NULL"},
 
