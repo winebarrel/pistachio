@@ -1,0 +1,22 @@
+# Adding a virtual generated column stores nothing, so it touches no row. A
+# stored one is computed for every row, which is a rewrite.
+min_pg: 18
+explain: true
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  INSERT INTO public.users SELECT g FROM generate_series(1, 3) g;
+  ANALYZE public.users;
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      a integer GENERATED ALWAYS AS (id * 2) VIRTUAL,
+      b integer GENERATED ALWAYS AS (id * 3) STORED,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+plan: |
+  ALTER TABLE public.users ADD COLUMN a integer GENERATED ALWAYS AS (id * 2) VIRTUAL;
+  -- rewrite, blocks reads and writes: public.users (~3 rows, 8192 bytes, as of {{today}}, 1 index rebuilt)
+  ALTER TABLE public.users ADD COLUMN b integer GENERATED ALWAYS AS (id * 3) STORED;

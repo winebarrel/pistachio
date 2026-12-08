@@ -169,7 +169,7 @@ The parser reads the column definitions of `CREATE TABLE`:
 - `DEFAULT`
 - `NOT NULL`, with an optional constraint name
 - `GENERATED ... AS IDENTITY`, with its sequence options
-- `GENERATED ALWAYS AS (...) STORED`
+- `GENERATED ALWAYS AS (...) STORED` and, on PostgreSQL 18, `GENERATED ALWAYS AS (...) VIRTUAL`. A generated column that names neither kind is `VIRTUAL`, as on PostgreSQL 18.
 - `STORAGE` and `COMPRESSION`
 
 It also reads `ALTER TABLE ... ALTER COLUMN ... SET STORAGE` / `SET COMPRESSION` after the table. That is how `pg_dump` writes them.
@@ -216,7 +216,7 @@ An identity column's sequence options, the `( ... )` after `AS IDENTITY`, are ma
 
 A column that changes from `serial` to identity gets a new sequence from `ADD IDENTITY`. pistachio drops the old sequence unless the desired schema declares it. It does the same for a `serial` column given another default. The drop requires `--allow-drop sequence`.
 
-A column cannot become generated or plain in place, and a generated column's expression cannot change in place. Either is an error at plan time:
+A column cannot become generated or plain in place, a generated column cannot change between `STORED` and `VIRTUAL` in place, and a generated column's expression cannot change in place. Either is an error at plan time:
 
 ```
 pista: error: column public.t.total: cannot change GENERATED expression; DROP COLUMN + ADD COLUMN is required

@@ -54,6 +54,15 @@ func (b ColumnGenerated) IsStoredGeneratedColumn() bool {
 	return b == 's'
 }
 
+// KindSQL returns the clause that names the kind of a generated column, with
+// a leading space.
+func (b ColumnGenerated) KindSQL() string {
+	if b.IsStoredGeneratedColumn() {
+		return " STORED"
+	}
+	return " VIRTUAL"
+}
+
 type Column struct {
 	Name       string  `json:"name"`
 	RenameFrom *string `json:"rename_from"`

@@ -1,0 +1,16 @@
+min_pg: 18
+init: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer,
+      doubled integer GENERATED ALWAYS AS (price * 2) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer,
+      doubled integer GENERATED ALWAYS AS (price * 3) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+error: 'cannot change GENERATED expression'

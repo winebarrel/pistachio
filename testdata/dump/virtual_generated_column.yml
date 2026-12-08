@@ -1,0 +1,17 @@
+# A virtual generated column is dumped with VIRTUAL, and the dump plans clean.
+min_pg: 18
+init: |
+  CREATE TABLE public.products (
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS (price * quantity) VIRTUAL,
+      doubled integer GENERATED ALWAYS AS (price * 2)
+  );
+dump: |
+  -- public.products
+  CREATE TABLE public.products (
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS ((price * quantity)) VIRTUAL,
+      doubled integer GENERATED ALWAYS AS ((price * 2)) VIRTUAL
+  );

@@ -801,10 +801,6 @@ func rewriteColumnsInExprPtr(expr *string, renames map[string]string) *string {
 // the rename as an expression change, which it reports as an error since a
 // generated expression cannot be altered in place. A plain DEFAULT is left
 // alone: it cannot reference a column, so a rename never reaches it.
-//
-// STORED is the only kind the desired side reaches today, since the parser
-// rejects PostgreSQL 18's VIRTUAL. The test is on the column being generated
-// at all, so a virtual one needs nothing here once it is read.
 func rewriteColumnRefsInGenerated(cols *orderedmap.Map[string, *model.Column], renames map[string]string) *orderedmap.Map[string, *model.Column] {
 	return cols.TransformMap(func(name string, col *model.Column) (string, *model.Column) {
 		clone := *col
