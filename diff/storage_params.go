@@ -51,8 +51,8 @@ func diffViewStorageParams(fqvn string, current, desired *model.View) []string {
 // storageParamChanges reads two parameter maps and returns the name=value
 // entries a SET carries and the names a RESET carries.
 func storageParamChanges(current, desired *orderedmap.Map[string, string]) (set, reset []string) {
-	currentParams := nonNilParams(current)
-	desiredParams := nonNilParams(desired)
+	currentParams := orEmpty(current)
+	desiredParams := orEmpty(desired)
 
 	for name, value := range desiredParams.All() {
 		if cur, ok := currentParams.GetOk(name); !ok || cur != value {
@@ -65,14 +65,4 @@ func storageParamChanges(current, desired *orderedmap.Map[string, string]) (set,
 		}
 	}
 	return set, reset
-}
-
-// nonNilParams stands an empty map in for one built without any. The catalog
-// and the parser always set it, other callers may not, and clearing it is what
-// leaves the parameters unmanaged.
-func nonNilParams(params *orderedmap.Map[string, string]) *orderedmap.Map[string, string] {
-	if params == nil {
-		return orderedmap.New[string, string]()
-	}
-	return params
 }

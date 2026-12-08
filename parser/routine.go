@@ -164,15 +164,15 @@ func parseRoutineParams(params []*pg_query.Node, routine *model.Routine) error {
 // stripTypeMod removes a type modifier while keeping any array bounds:
 // "numeric(10,2)[]" becomes "numeric[]".
 func stripTypeMod(typeName string) string {
-	open := strings.Index(typeName, "(")
-	if open < 0 {
+	before, after, ok := strings.Cut(typeName, "(")
+	if !ok {
 		return typeName
 	}
-	closeIdx := strings.Index(typeName[open:], ")")
-	if closeIdx < 0 {
+	_, rest, ok := strings.Cut(after, ")")
+	if !ok {
 		return typeName
 	}
-	return typeName[:open] + typeName[open+closeIdx+1:]
+	return before + rest
 }
 
 func parseRoutineReturn(returnType *pg_query.TypeName, routine *model.Routine) error {

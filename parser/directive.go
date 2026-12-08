@@ -315,7 +315,7 @@ func FormatExecuteStmtWithNote(es *ExecuteStmt, note string) string {
 	if !strings.HasSuffix(sql, ";") {
 		sql += ";"
 	}
-	return fmt.Sprintf("%s\n%s", directive, sql)
+	return directive + "\n" + sql
 }
 
 // qualifyRenameFrom qualifies a renamed-from value with the default schema

@@ -63,10 +63,8 @@ func DiffSequences(current, desired *orderedmap.Map[string, *model.Sequence], dc
 		}
 		// This runs before the rename, so it uses the old name.
 		name := k
-		if from := desiredSeq.RenameFrom; from != nil {
-			if original.Has(*from) {
-				name = *from
-			}
+		if from := desiredSeq.RenameFrom; from != nil && original.Has(*from) {
+			name = *from
 		}
 		result.DisownStmts = append(result.DisownStmts, "ALTER SEQUENCE "+name+" OWNED BY NONE;")
 	}

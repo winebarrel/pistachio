@@ -603,20 +603,11 @@ func rewriteConstraintDef(def string, renames map[string]string, refColumns bool
 		return "", err
 	}
 
-	rewriteStringList := func(nodes []*pg_query.Node) {
-		for _, n := range nodes {
-			if s := n.GetString_(); s != nil {
-				if newName, ok := renames[s.Sval]; ok {
-					s.Sval = newName
-				}
-			}
-		}
-	}
-	rewriteStringList(con.Keys)
-	rewriteStringList(con.Including)
-	rewriteStringList(con.FkAttrs)
+	rewriteStringNodes(con.Keys, renames)
+	rewriteStringNodes(con.Including, renames)
+	rewriteStringNodes(con.FkAttrs, renames)
 	if refColumns {
-		rewriteStringList(con.PkAttrs)
+		rewriteStringNodes(con.PkAttrs, renames)
 	}
 	rewriteColumnRefsInExpr(con.RawExpr, renames)
 	rewriteColumnRefsInExpr(con.WhereClause, renames)
@@ -627,6 +618,17 @@ func rewriteConstraintDef(def string, renames map[string]string, refColumns bool
 	}
 
 	return pgast.DeparseConstraintDef(result)
+}
+
+// rewriteStringNodes renames each String node in nodes in place.
+func rewriteStringNodes(nodes []*pg_query.Node, renames map[string]string) {
+	for _, n := range nodes {
+		if s := n.GetString_(); s != nil {
+			if newName, ok := renames[s.Sval]; ok {
+				s.Sval = newName
+			}
+		}
+	}
 }
 
 // rewriteColumnRefsInIndexes returns a clone of indexes with each Definition
@@ -720,13 +722,7 @@ func rewriteColumnsInTriggerDef(def string, renames map[string]string) (string, 
 	if err != nil {
 		return "", err
 	}
-	for _, n := range ct.Columns {
-		if s := n.GetString_(); s != nil {
-			if newName, ok := renames[s.Sval]; ok {
-				s.Sval = newName
-			}
-		}
-	}
+	rewriteStringNodes(ct.Columns, renames)
 	rewriteTriggerWhenColumnRefs(ct.WhenClause, renames)
 	return pg_query.Deparse(result)
 }

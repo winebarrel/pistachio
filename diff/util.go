@@ -1,6 +1,9 @@
 package diff
 
-import "github.com/winebarrel/pistachio/model"
+import (
+	"github.com/winebarrel/orderedmap/v2"
+	"github.com/winebarrel/pistachio/model"
+)
 
 // commentOnSQL returns COMMENT ON target setting comment, or clearing it when
 // comment is nil.
@@ -17,4 +20,13 @@ func equalPtr[T comparable](a, b *T) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// orEmpty returns m, or an empty map when the caller built its model without
+// one. The catalog and the parser always set it, other callers may not.
+func orEmpty[V any](m *orderedmap.Map[string, V]) *orderedmap.Map[string, V] {
+	if m == nil {
+		return orderedmap.New[string, V]()
+	}
+	return m
 }
