@@ -19,7 +19,7 @@ import (
 // field to a model struct changes it for an unchanged database: a file
 // written before that change would otherwise be reported as drift, and the
 // operator would go looking at the database for it.
-const planFileVersion = 6
+const planFileVersion = 7
 
 // planFile is what plan --out writes: the statements apply-from is to run, the
 // scope they were computed under, and the fingerprint of the schema they were
@@ -50,14 +50,15 @@ type planFile struct {
 	// its own read: an object the desired schema marks -- pista:ignore is
 	// left out of the plan's count, and apply-from, which reads no desired
 	// schema, cannot tell which those are.
-	Count                ObjectCount           `json:"count"`
-	PreSQL               string                `json:"pre_sql"`
-	ConcurrentlyPreSQL   string                `json:"concurrently_pre_sql"`
-	HasConcurrentlyIndex bool                  `json:"has_concurrently_index"`
-	HasNotNullViaCheck   bool                  `json:"has_not_null_via_check"`
-	Stmts                []string              `json:"statements"`
-	ExecuteStmts         []*parser.ExecuteStmt `json:"execute_statements"`
-	DisallowedDrops      []string              `json:"disallowed_drops"`
+	Count                 ObjectCount           `json:"count"`
+	PreSQL                string                `json:"pre_sql"`
+	ConcurrentlyPreSQL    string                `json:"concurrently_pre_sql"`
+	HasConcurrentlyIndex  bool                  `json:"has_concurrently_index"`
+	HasNotNullViaCheck    bool                  `json:"has_not_null_via_check"`
+	HasNotNullViaNotValid bool                  `json:"has_not_null_via_not_valid"`
+	Stmts                 []string              `json:"statements"`
+	ExecuteStmts          []*parser.ExecuteStmt `json:"execute_statements"`
+	DisallowedDrops       []string              `json:"disallowed_drops"`
 	// IgnoredObjects names what the desired schema marked -- pista:ignore.
 	// apply-from drops them from its read before it hashes it, so an object
 	// the plan did not compare cannot report drift, and renders the

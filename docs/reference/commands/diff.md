@@ -69,7 +69,10 @@ The [general options](index.md#general-options) apply as well.
 :   Merge consecutive `ALTER TABLE` actions on one table into one statement. The environment variable is `PISTA_BULK_ALTER`.
 
 `--not-null-via-check`
-:   Do what `-- pista:not-null-via-check` does for every column. The environment variable is `PISTA_NOT_NULL_VIA_CHECK`.
+:   Do what `-- pista:not-null-via-check` does for every column. This option cannot be used with `--not-null-via-not-valid`. The environment variable is `PISTA_NOT_NULL_VIA_CHECK`.
+
+`--not-null-via-not-valid`
+:   Do what `-- pista:not-null-via-not-valid` does for every column. `diff` reads no server, so it does not check the server version. This option cannot be used with `--not-null-via-check`. The environment variable is `PISTA_NOT_NULL_VIA_NOT_VALID`.
 
 `--assume-validated`
 :   Treat every constraint and foreign key as validated. The environment variable is `PISTA_ASSUME_VALIDATED`.

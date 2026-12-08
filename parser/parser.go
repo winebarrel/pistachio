@@ -649,9 +649,14 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 				}
 				col.RetypeUsing = &expr
 			}
-			for colName := range inlineDirectives.NotNullViaCheck {
-				if col, ok := table.Columns.GetOk(colName); ok {
-					col.NotNullViaCheck = true
+			for colName, col := range table.Columns.All() {
+				col.NotNullViaCheck = inlineDirectives.NotNullViaCheck[colName]
+				col.NotNullViaNotValid = inlineDirectives.NotNullViaNotValid[colName]
+				if col.NotNullViaCheck && col.NotNullViaNotValid {
+					return nil, &locatedError{
+						msg:    "column " + table.FQTN() + "." + model.Ident(colName) + ": -- pista:not-null-via-check and -- pista:not-null-via-not-valid cannot be used together",
+						offset: int(columnDefLocation(node.GetCreateStmt(), colName)),
+					}
 				}
 			}
 			if err := applyBackfill(node.GetCreateStmt(), table, inlineDirectives.Backfill); err != nil {

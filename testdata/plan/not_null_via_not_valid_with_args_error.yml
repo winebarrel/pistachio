@@ -1,0 +1,12 @@
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      -- pista:not-null-via-not-valid now
+      email text NOT NULL
+  );
+error: "-- pista:not-null-via-not-valid does not accept arguments"

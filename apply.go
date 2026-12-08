@@ -25,7 +25,8 @@ type ApplyOptions struct {
 	DisableIndexConcurrently bool     `xor:"index-concurrently" env:"PISTA_DISABLE_INDEX_CONCURRENTLY" help:"Ignore CONCURRENTLY opt-ins (directive and inline) and emit plain CREATE/DROP INDEX."`
 	ForceIndexConcurrently   bool     `xor:"index-concurrently,tx-mode" env:"PISTA_FORCE_INDEX_CONCURRENTLY" help:"Force CONCURRENTLY on every CREATE/DROP INDEX, including pure drops."`
 	BulkAlter                bool     `env:"PISTA_BULK_ALTER" help:"Combine consecutive ALTER TABLE actions on the same table into a single statement. FK changes, RENAME, VALIDATE CONSTRAINT, RLS toggles, and skipped DROPs stay separate."`
-	NotNullViaCheck          bool     `xor:"not-null-via-check-tx" env:"PISTA_NOT_NULL_VIA_CHECK" help:"Add NOT NULL to existing columns through a temporary CHECK constraint, so the table scan does not block reads and writes. The same as -- pista:not-null-via-check on every column."`
+	NotNullViaCheck          bool     `xor:"not-null-via-check-tx,not-null-route" env:"PISTA_NOT_NULL_VIA_CHECK" help:"Add NOT NULL to existing columns through a temporary CHECK constraint, so the table scan does not block reads and writes. The same as -- pista:not-null-via-check on every column."`
+	NotNullViaNotValid       bool     `xor:"not-null-via-not-valid-tx,not-null-route" env:"PISTA_NOT_NULL_VIA_NOT_VALID" help:"Add NOT NULL to existing columns through a NOT NULL constraint added NOT VALID and then validated, so the table scan does not block reads and writes. Requires PostgreSQL 18. The same as -- pista:not-null-via-not-valid on every column."`
 	AssumeValidated          bool     `env:"PISTA_ASSUME_VALIDATED" help:"Treat every table constraint, domain constraint, and foreign key as validated: ignore NOT VALID and never emit VALIDATE CONSTRAINT."`
 	EvaluateLiterals         bool     `env:"PISTA_EVALUATE_LITERALS" help:"Compare a string literal with a cast by value, not by text, in a DEFAULT, a generated column and a CHECK constraint. The literals whose text differs are sent to the server in one query."`
 	RefuseHazard             []string `enum:"rewrite,scan,blocks-reads,blocks-writes" env:"PISTA_REFUSE_HAZARD" placeholder:"KIND" help:"Refuse the plan if it contains a statement of one of these kinds: rewrite, scan, blocks-reads, blocks-writes. The kinds are those of plan --explain. Nothing is run, the refused statements are reported, and the exit code is 3."`
@@ -35,8 +36,8 @@ type ApplyOptions struct {
 // ExecOptions decides how the statements are run rather than what they are, so
 // apply and apply-from, which takes its statements from a plan file, share it.
 type ExecOptions struct {
-	WithTx bool `xor:"tx-mode,tx-choice,tx-retry,not-null-via-check-tx" env:"PISTA_WITH_TX" help:"Execute pre-SQL and schema changes in a transaction."`
-	TryTx  bool `xor:"tx-choice,tx-retry" env:"PISTA_TRY_TX" help:"Execute pre-SQL and schema changes in a transaction when possible. A diff containing CONCURRENTLY index DDL or NOT NULL added through a CHECK constraint runs without a transaction instead of failing."`
+	WithTx bool `xor:"tx-mode,tx-choice,tx-retry,not-null-via-check-tx,not-null-via-not-valid-tx" env:"PISTA_WITH_TX" help:"Execute pre-SQL and schema changes in a transaction."`
+	TryTx  bool `xor:"tx-choice,tx-retry" env:"PISTA_TRY_TX" help:"Execute pre-SQL and schema changes in a transaction when possible. A diff containing CONCURRENTLY index DDL or NOT NULL added through a CHECK or NOT VALID constraint runs without a transaction instead of failing."`
 	Timing bool `env:"PISTA_TIMING" help:"Write each statement's elapsed time after it as a comment. Measured on the client, so it covers the round trip and any lock wait."`
 	// Exclusive and ExclusiveWait guard the database rather than one apply, so
 	// apply-from takes them too: a plan file executed beside another apply
@@ -74,12 +75,13 @@ type ExecOptions struct {
 // pre-SQL only where there is CONCURRENTLY index DDL, and an execute statement
 // writes its directive to the output.
 type applyInput struct {
-	PreSQL               string
-	ConcurrentlyPreSQL   string
-	HasConcurrentlyIndex bool
-	HasNotNullViaCheck   bool
-	Stmts                []string
-	ExecuteStmts         []*parser.ExecuteStmt
+	PreSQL                string
+	ConcurrentlyPreSQL    string
+	HasConcurrentlyIndex  bool
+	HasNotNullViaCheck    bool
+	HasNotNullViaNotValid bool
+	Stmts                 []string
+	ExecuteStmts          []*parser.ExecuteStmt
 }
 
 // ApplyResult holds the result of an Apply operation.
@@ -130,6 +132,11 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 	}
 	defer conn.Close(ctx) //nolint:errcheck
 
+	serverVersion, err := serverMajorVersion(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+
 	// Acquire the exclusion before the catalog is read, so the diff below
 	// cannot be computed against a state another exclusive apply is still
 	// changing. Released when the connection closes.
@@ -145,6 +152,8 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 		ForceIndexConcurrently:   options.ForceIndexConcurrently,
 		BulkAlter:                options.BulkAlter,
 		NotNullViaCheck:          options.NotNullViaCheck,
+		NotNullViaNotValid:       options.NotNullViaNotValid,
+		ServerVersion:            serverVersion,
 		AssumeValidated:          options.AssumeValidated,
 		EvaluateLiterals:         options.EvaluateLiterals,
 	})
@@ -183,12 +192,13 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 	}
 
 	if err := client.applyStmts(ctx, conn, &applyInput{
-		PreSQL:               result.PreSQL,
-		ConcurrentlyPreSQL:   result.ConcurrentlyPreSQL,
-		HasConcurrentlyIndex: result.HasConcurrentlyIndex,
-		HasNotNullViaCheck:   result.HasNotNullViaCheck,
-		Stmts:                result.Stmts,
-		ExecuteStmts:         result.ExecuteStmts,
+		PreSQL:                result.PreSQL,
+		ConcurrentlyPreSQL:    result.ConcurrentlyPreSQL,
+		HasConcurrentlyIndex:  result.HasConcurrentlyIndex,
+		HasNotNullViaCheck:    result.HasNotNullViaCheck,
+		HasNotNullViaNotValid: result.HasNotNullViaNotValid,
+		Stmts:                 result.Stmts,
+		ExecuteStmts:          result.ExecuteStmts,
 	}, &options.ExecOptions, w, applyResult); err != nil {
 		return nil, err
 	}
@@ -235,7 +245,11 @@ func (client *Client) applyStmts(
 	if options.WithTx && input.HasNotNullViaCheck {
 		return errors.New("--with-tx cannot be used with NOT NULL added through a CHECK constraint")
 	}
-	withTx := options.WithTx || (options.TryTx && !input.HasConcurrentlyIndex && !input.HasNotNullViaCheck)
+	// The same holds for a NOT NULL constraint added NOT VALID.
+	if options.WithTx && input.HasNotNullViaNotValid {
+		return errors.New("--with-tx cannot be used with NOT NULL added through a NOT VALID constraint")
+	}
+	withTx := options.WithTx || (options.TryTx && !input.HasConcurrentlyIndex && !input.HasNotNullViaCheck && !input.HasNotNullViaNotValid)
 
 	// A unique constraint takes over its index only once the index is valid,
 	// so it cannot follow a build nobody waits for.
@@ -334,8 +348,12 @@ func (client *Client) applyStmts(
 		// Record why the requested transaction was not opened, in the same
 		// sentence form as the comments above.
 		reason := "CONCURRENTLY index DDL"
-		if !input.HasConcurrentlyIndex {
+		switch {
+		case input.HasConcurrentlyIndex:
+		case input.HasNotNullViaCheck:
 			reason = "NOT NULL added through a CHECK constraint"
+		default:
+			reason = "NOT NULL added through a NOT VALID constraint"
 		}
 		fmt.Fprintln(w, "-- Transaction skipped: plan contains "+reason) //nolint:errcheck
 	}

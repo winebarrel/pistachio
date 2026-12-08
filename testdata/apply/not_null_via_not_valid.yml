@@ -1,0 +1,26 @@
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      name text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  INSERT INTO public.users VALUES (1, 'e', 'n');
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      -- pista:not-null-via-not-valid
+      email text NOT NULL,
+      -- pista:not-null-via-not-valid
+      name text CONSTRAINT users_name_nn NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+applied: |
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text NOT NULL,
+      name text CONSTRAINT users_name_nn NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );

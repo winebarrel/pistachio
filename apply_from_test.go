@@ -273,6 +273,39 @@ CREATE TABLE public.users (
 		require.EqualError(t, err, "--with-tx cannot be used with NOT NULL added through a CHECK constraint")
 	})
 
+	t.Run("--with-tx is refused where the plan adds NOT NULL through a NOT VALID constraint", func(t *testing.T) {
+		if testutil.ServerMajorVersion(t, ctx, conn) < 18 {
+			t.Skip("requires PostgreSQL 18 or later")
+		}
+		testutil.SetupDB(t, ctx, conn, `CREATE TABLE public.users (id integer NOT NULL, name text);`)
+		path := writePlan(t, ctx, `
+CREATE TABLE public.users (
+    id integer NOT NULL,
+    -- pista:not-null-via-not-valid
+    name text NOT NULL
+);`, publicScope)
+
+		plan, err := readPlanFile(path)
+		require.NoError(t, err)
+		require.True(t, plan.HasNotNullViaNotValid)
+
+		client := NewClient(&Options{ConnString: testutil.ConnString()})
+		var buf bytes.Buffer
+		_, err = client.ApplyFrom(ctx, &ApplyFromOptions{
+			PlanFile: path,
+			WithTx:   true,
+		}, &buf)
+		require.EqualError(t, err, "--with-tx cannot be used with NOT NULL added through a NOT VALID constraint")
+
+		buf.Reset()
+		_, err = client.ApplyFrom(ctx, &ApplyFromOptions{
+			PlanFile: path,
+			TryTx:    true,
+		}, &buf)
+		require.NoError(t, err)
+		assert.Contains(t, buf.String(), "-- Transaction skipped: plan contains NOT NULL added through a NOT VALID constraint")
+	})
+
 	t.Run("--with-tx wraps the plan in a transaction", func(t *testing.T) {
 		testutil.SetupDB(t, ctx, conn, `CREATE TABLE public.users (id integer NOT NULL);`)
 		path := writePlan(t, ctx, `

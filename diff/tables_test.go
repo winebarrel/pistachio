@@ -2761,7 +2761,7 @@ func TestDiffTable_partitionChild(t *testing.T) {
 	desired.PartitionBound = &bound
 	desired.Indexes.Set("idx_new", &model.Index{Schema: "public", Name: "idx_new", Definition: "CREATE INDEX idx_new ON public.events_2024 (id)"})
 
-	tableResult, err := diffTable(current, desired, nil, allowAllDrops{})
+	tableResult, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.NoError(t, err)
 	assert.Len(t, tableResult.Stmts, 1)
 	assert.Contains(t, tableResult.Stmts[0], "CREATE INDEX idx_new")
@@ -2785,7 +2785,7 @@ func TestDiffTable_checkDropAfterSetNotNull(t *testing.T) {
 
 	t.Run("after the column statements", func(t *testing.T) {
 		current, desired := newUsers()
-		result, err := diffTable(current, desired, nil, allowAllDrops{})
+		result, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 		require.NoError(t, err)
 		assert.Equal(t, []string{
 			"ALTER TABLE public.users ALTER COLUMN email SET NOT NULL;",
@@ -2796,7 +2796,7 @@ func TestDiffTable_checkDropAfterSetNotNull(t *testing.T) {
 	t.Run("before them on a table with a type change", func(t *testing.T) {
 		current, desired := newUsers()
 		desired.Columns.Get("code").TypeName = "bigint"
-		result, err := diffTable(current, desired, nil, allowAllDrops{})
+		result, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 		require.NoError(t, err)
 		assert.Equal(t, []string{
 			"ALTER TABLE public.users DROP CONSTRAINT users_email_check;",
@@ -2974,7 +2974,7 @@ func TestDiffTable_notNullViaCheck(t *testing.T) {
 	})
 
 	// The CHECK the directive owns is not a drop the policy gates.
-	result, err := diffTable(current, desired, nil, denyAllDrops{})
+	result, err := diffTable(current, desired, current.Name, nil, denyAllDrops{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{
 		"ALTER TABLE public.users VALIDATE CONSTRAINT users_email_not_null_check;",
@@ -3129,7 +3129,7 @@ func TestDiffTable_partitionChild_comments(t *testing.T) {
 	desired.PartitionOf = &parent
 	desired.PartitionBound = &bound
 
-	tableResult, err := diffTable(current, desired, nil, allowAllDrops{})
+	tableResult, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.NoError(t, err)
 	require.Len(t, tableResult.Stmts, 2)
 	assert.Equal(t, "COMMENT ON TABLE public.events_2024 IS NULL;", tableResult.Stmts[0])
@@ -3150,7 +3150,7 @@ func TestDiffTable_partitionChild_indexRenameError(t *testing.T) {
 	oldName := "nonexistent"
 	desired.Indexes.Set("idx_new", &model.Index{Schema: "public", Name: "idx_new", RenameFrom: &oldName, Definition: "CREATE INDEX idx_new ON public.events_2024 (id)"})
 
-	_, err := diffTable(current, desired, nil, allowAllDrops{})
+	_, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "rename source index")
 }
@@ -3173,7 +3173,7 @@ func TestDiffTable_partitionChild_fkRenameError(t *testing.T) {
 		Table:  "events_2024",
 	})
 
-	_, err := diffTable(current, desired, nil, allowAllDrops{})
+	_, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "rename source foreign key")
 }
@@ -3187,7 +3187,7 @@ func TestDiffTable_constraintRenameError(t *testing.T) {
 	oldName := "nonexistent"
 	desired.Constraints.Set("new_con", &model.Constraint{Name: "new_con", RenameFrom: &oldName, Definition: "UNIQUE (id)"})
 
-	_, err := diffTable(current, desired, nil, allowAllDrops{})
+	_, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "rename source constraint")
 }
@@ -3201,7 +3201,7 @@ func TestDiffTable_indexRenameError(t *testing.T) {
 	oldName := "nonexistent"
 	desired.Indexes.Set("idx_new", &model.Index{Schema: "public", Name: "idx_new", RenameFrom: &oldName, Definition: "CREATE INDEX idx_new ON public.users (id)"})
 
-	_, err := diffTable(current, desired, nil, allowAllDrops{})
+	_, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "rename source index")
 }
@@ -3219,7 +3219,7 @@ func TestDiffTable_fkRenameError(t *testing.T) {
 		Table:  "users",
 	})
 
-	_, err := diffTable(current, desired, nil, allowAllDrops{})
+	_, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "rename source foreign key")
 }
@@ -3252,7 +3252,7 @@ func TestDiffTable_columnRenameRewritesDependents(t *testing.T) {
 		Definition: "CREATE INDEX idx_users_name ON public.users USING btree (display_name)",
 	})
 
-	tableResult, err := diffTable(current, desired, nil, allowAllDrops{})
+	tableResult, err := diffTable(current, desired, current.Name, nil, allowAllDrops{})
 	require.NoError(t, err)
 
 	// Only the RENAME COLUMN should be emitted; no redundant DROP/CREATE

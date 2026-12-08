@@ -39,8 +39,11 @@ var (
 	concurrentlyWithArgsPattern     = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:concurrently[ \t]+\S`)
 	notNullViaCheckDirectivePattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:not-null-via-check[ \t]*\r?$`)
 	// Matches -- pista:not-null-via-check with trailing content (invalid usage).
-	notNullViaCheckWithArgsPattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:not-null-via-check[ \t]+\S`)
-	bulkAlterDirectivePattern      = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:bulk-alter[ \t]*\r?$`)
+	notNullViaCheckWithArgsPattern     = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:not-null-via-check[ \t]+\S`)
+	notNullViaNotValidDirectivePattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:not-null-via-not-valid[ \t]*\r?$`)
+	// Matches -- pista:not-null-via-not-valid with trailing content (invalid usage).
+	notNullViaNotValidWithArgsPattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:not-null-via-not-valid[ \t]+\S`)
+	bulkAlterDirectivePattern         = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:bulk-alter[ \t]*\r?$`)
 	// Matches -- pista:bulk-alter with trailing content (invalid usage).
 	bulkAlterWithArgsPattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:bulk-alter[ \t]+\S`)
 	ignoreDirectivePattern   = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:ignore[ \t]*\r?$`)
@@ -56,17 +59,18 @@ var (
 
 // knownDirectives lists all recognized directive names.
 var knownDirectives = map[string]bool{
-	"renamed-from":       true,
-	"execute":            true,
-	"execute-first":      true,
-	"concurrently":       true,
-	"bulk-alter":         true,
-	"ignore":             true,
-	"retype-using":       true,
-	"not-null-via-check": true,
-	"backfill":           true,
-	"lint-ignore":        true,
-	"refuse-hazard":      true,
+	"renamed-from":           true,
+	"execute":                true,
+	"execute-first":          true,
+	"concurrently":           true,
+	"bulk-alter":             true,
+	"ignore":                 true,
+	"retype-using":           true,
+	"not-null-via-check":     true,
+	"not-null-via-not-valid": true,
+	"backfill":               true,
+	"lint-ignore":            true,
+	"refuse-hazard":          true,
 }
 
 // RefuseHazardKinds are the kinds -- pista:refuse-hazard takes, the ones
@@ -120,6 +124,10 @@ func validateDirectives(rawSQL string) error {
 
 	if m := notNullViaCheckWithArgsPattern.FindStringIndex(rawSQL); m != nil {
 		return &locatedError{msg: "-- pista:not-null-via-check does not accept arguments", offset: m[0]}
+	}
+
+	if m := notNullViaNotValidWithArgsPattern.FindStringIndex(rawSQL); m != nil {
+		return &locatedError{msg: "-- pista:not-null-via-not-valid does not accept arguments", offset: m[0]}
 	}
 
 	if m := bulkAlterWithArgsPattern.FindStringIndex(rawSQL); m != nil {
@@ -573,25 +581,28 @@ func blockCommentEnd(s string, pos int) int {
 
 // inlineDirectives holds the directives for columns and constraints within a CREATE TABLE.
 type inlineDirectives struct {
-	Columns         map[string]string // new column name -> old column name
-	Constraints     map[string]string // new constraint name -> old constraint name
-	RetypeUsing     map[string]string // column name -> USING expression
-	NotNullViaCheck map[string]bool   // column name -> -- pista:not-null-via-check
-	Backfill        map[string]string // column name -> -- pista:backfill value
+	Columns            map[string]string // new column name -> old column name
+	Constraints        map[string]string // new constraint name -> old constraint name
+	RetypeUsing        map[string]string // column name -> USING expression
+	NotNullViaCheck    map[string]bool   // column name -> -- pista:not-null-via-check
+	NotNullViaNotValid map[string]bool   // column name -> -- pista:not-null-via-not-valid
+	Backfill           map[string]string // column name -> -- pista:backfill value
 }
 
 // extractInlineDirectives scans the raw text of a CREATE TABLE statement for
 // `-- pista:renamed-from <old_name>`, `-- pista:retype-using <expression>`,
-// `-- pista:not-null-via-check` and `-- pista:backfill <value>` directives
-// that appear on lines immediately before column or constraint definitions.
-// retype-using, not-null-via-check and backfill apply to a column only.
+// `-- pista:not-null-via-check`, `-- pista:not-null-via-not-valid` and
+// `-- pista:backfill <value>` directives that appear on lines immediately before
+// column or constraint definitions. retype-using, not-null-via-check,
+// not-null-via-not-valid and backfill apply to a column only.
 func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 	result := &inlineDirectives{
-		Columns:         make(map[string]string),
-		Constraints:     make(map[string]string),
-		RetypeUsing:     make(map[string]string),
-		NotNullViaCheck: make(map[string]bool),
-		Backfill:        make(map[string]string),
+		Columns:            make(map[string]string),
+		Constraints:        make(map[string]string),
+		RetypeUsing:        make(map[string]string),
+		NotNullViaCheck:    make(map[string]bool),
+		NotNullViaNotValid: make(map[string]bool),
+		Backfill:           make(map[string]string),
 	}
 
 	// Every directive needs this text, and most statements hold none.
@@ -608,7 +619,7 @@ func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 	lines := strings.Split(body, "\n")
 
 	var pendingRename, pendingRetype, pendingBackfill string
-	var pendingNotNull bool
+	var pendingNotNull, pendingNotValid bool
 	for _, line := range lines {
 		// A leading comma belongs to the previous element, so the name that
 		// follows it is the one the directive renames.
@@ -628,6 +639,10 @@ func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 			pendingNotNull = true
 			continue
 		}
+		if notNullViaNotValidDirectivePattern.MatchString(line) {
+			pendingNotValid = true
+			continue
+		}
 		if m := backfillDirectivePattern.FindStringSubmatch(line); m != nil {
 			pendingBackfill = m[1]
 			continue
@@ -641,7 +656,7 @@ func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 		if trimmed == "" || strings.HasPrefix(trimmed, "--") {
 			continue
 		}
-		if pendingRename != "" || pendingRetype != "" || pendingNotNull || pendingBackfill != "" {
+		if pendingRename != "" || pendingRetype != "" || pendingNotNull || pendingNotValid || pendingBackfill != "" {
 			upper := strings.ToUpper(trimmed)
 			if strings.HasPrefix(upper, "CONSTRAINT ") {
 				conName := extractConstraintName(trimmed)
@@ -659,6 +674,9 @@ func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 					if pendingNotNull {
 						result.NotNullViaCheck[colName] = true
 					}
+					if pendingNotValid {
+						result.NotNullViaNotValid[colName] = true
+					}
 					if pendingBackfill != "" {
 						result.Backfill[colName] = pendingBackfill
 					}
@@ -668,6 +686,7 @@ func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 		pendingRename = ""
 		pendingRetype = ""
 		pendingNotNull = false
+		pendingNotValid = false
 		pendingBackfill = ""
 	}
 

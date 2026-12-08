@@ -1,0 +1,13 @@
+max_pg: 17
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text NOT NULL
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      -- pista:not-null-via-not-valid
+      email text NOT NULL
+  );
+error: "column public.users.email: -- pista:not-null-via-not-valid requires PostgreSQL 18 or later"

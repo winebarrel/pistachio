@@ -1,0 +1,23 @@
+min_pg: 18
+not_null_via_not_valid: true
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      name text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text NOT NULL,
+      name text NOT NULL,
+      note text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+plan: |
+  ALTER TABLE public.users ADD COLUMN note text NOT NULL;
+  ALTER TABLE public.users ADD CONSTRAINT users_email_not_null NOT NULL email NOT VALID;
+  ALTER TABLE public.users VALIDATE CONSTRAINT users_email_not_null;
+  ALTER TABLE public.users ADD CONSTRAINT users_name_not_null NOT NULL name NOT VALID;
+  ALTER TABLE public.users VALIDATE CONSTRAINT users_name_not_null;

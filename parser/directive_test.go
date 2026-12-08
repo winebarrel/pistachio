@@ -308,6 +308,49 @@ func TestValidateDirectives_NotNullViaCheckWithArgs(t *testing.T) {
 	assert.Contains(t, err.Error(), "-- pista:not-null-via-check does not accept arguments")
 }
 
+func TestExtractInlineDirectives_NotNullViaNotValid(t *testing.T) {
+	sql := `CREATE TABLE public.t (
+    id integer NOT NULL,
+    -- pista:not-null-via-not-valid
+    "Email" text NOT NULL,
+    -- pista:not-null-via-check
+    name text NOT NULL
+);`
+	dirs := extractInlineDirectives(sql)
+	assert.Equal(t, map[string]bool{"Email": true}, dirs.NotNullViaNotValid)
+	assert.Equal(t, map[string]bool{"name": true}, dirs.NotNullViaCheck)
+}
+
+func TestParseSQL_NotNullViaNotValid(t *testing.T) {
+	result, err := parseSQLWithPublicSchema(`CREATE TABLE public.t (
+    id integer NOT NULL,
+    -- pista:not-null-via-not-valid
+    email text NOT NULL
+);`)
+	require.NoError(t, err)
+	table := result.Tables.Get("public.t")
+	assert.True(t, table.Columns.Get("email").NotNullViaNotValid)
+	assert.False(t, table.Columns.Get("email").NotNullViaCheck)
+	assert.False(t, table.Columns.Get("id").NotNullViaNotValid)
+}
+
+func TestParseSQL_NotNullViaCheckAndNotValid(t *testing.T) {
+	_, err := parseSQLWithPublicSchema(`CREATE TABLE public.t (
+    id integer NOT NULL,
+    -- pista:not-null-via-not-valid
+    -- pista:not-null-via-check
+    email text NOT NULL
+);`)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "column public.t.email: -- pista:not-null-via-check and -- pista:not-null-via-not-valid cannot be used together")
+}
+
+func TestValidateDirectives_NotNullViaNotValidWithArgs(t *testing.T) {
+	err := validateDirectives("CREATE TABLE t (\n  -- pista:not-null-via-not-valid extra\n  id int\n);")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "-- pista:not-null-via-not-valid does not accept arguments")
+}
+
 func TestExtractInlineDirectives_Backfill(t *testing.T) {
 	t.Run("column", func(t *testing.T) {
 		sql := `CREATE TABLE public.t (

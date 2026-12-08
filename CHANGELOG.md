@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+* `-- pista:not-null-via-not-valid` and `--not-null-via-not-valid` add `NOT NULL` to an existing column on PostgreSQL 18 as `ADD CONSTRAINT ... NOT NULL ... NOT VALID` and `VALIDATE CONSTRAINT`, so the table scan does not block reads and writes. The constraint takes the column's `NOT NULL` name, or `<table>_<column>_not_null`. A `VALIDATE CONSTRAINT` that failed is run again by the next plan. They are errors on an older server and together with `-- pista:not-null-via-check` or `--not-null-via-check`. `apply --with-tx` refuses a plan that adds such a constraint, and `apply --try-tx` runs it without a transaction.
+
+* `dump --json` writes `not_null_not_valid` on a column, true when its `NOT NULL` constraint is `NOT VALID` (PostgreSQL 18).
+
 * A `NOT NULL` table constraint (PostgreSQL 18), `[CONSTRAINT name] NOT NULL column` in `CREATE TABLE` or in `ALTER TABLE ... ADD`, is read from a desired file as the `NOT NULL` on the column. It used to be an error.
 
 * A `VIRTUAL` generated column (PostgreSQL 18) is read from a desired file, and so is a generated column that names neither `STORED` nor `VIRTUAL`, which PostgreSQL 18 makes virtual. Both used to be errors, so a `dump` with a virtual column did not plan clean. A change between `STORED` and `VIRTUAL`, or of a virtual column's expression, is an error, as it is for a stored column.

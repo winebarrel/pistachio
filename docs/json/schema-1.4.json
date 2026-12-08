@@ -43,6 +43,9 @@
             }
           ]
         },
+        "not_null_not_valid": {
+          "type": "boolean"
+        },
         "default": {
           "oneOf": [
             {
@@ -124,6 +127,7 @@
         "serial_sequence",
         "not_null",
         "not_null_name",
+        "not_null_not_valid",
         "default",
         "identity",
         "identity_sequence",

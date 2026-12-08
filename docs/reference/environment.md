@@ -39,6 +39,7 @@ These options have no variable:
 | `PISTA_FORCE_INDEX_CONCURRENTLY` | `--force-index-concurrently` | plan, apply, diff |
 | `PISTA_BULK_ALTER` | `--bulk-alter` | plan, apply, diff |
 | `PISTA_NOT_NULL_VIA_CHECK` | `--not-null-via-check` | plan, apply, diff |
+| `PISTA_NOT_NULL_VIA_NOT_VALID` | `--not-null-via-not-valid` | plan, apply, diff |
 | `PISTA_ASSUME_VALIDATED` | `--assume-validated` | plan, apply, diff |
 | `PISTA_EVALUATE_LITERALS` | `--evaluate-literals` | plan, apply |
 | `PISTA_NO_READ_ONLY` | `--no-read-only` | plan, dump |

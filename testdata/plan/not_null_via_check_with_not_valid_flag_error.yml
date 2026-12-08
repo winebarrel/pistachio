@@ -1,0 +1,14 @@
+min_pg: 18
+not_null_via_not_valid: true
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      -- pista:not-null-via-check
+      email text NOT NULL
+  );
+error: "column public.users.email: -- pista:not-null-via-check cannot be used with --not-null-via-not-valid"

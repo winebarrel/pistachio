@@ -33,6 +33,7 @@ type applyTestCase struct {
 	ForceIndexConcurrently   bool             `yaml:"force_index_concurrently,omitempty"`
 	BulkAlter                bool             `yaml:"bulk_alter,omitempty"`
 	NotNullViaCheck          bool             `yaml:"not_null_via_check,omitempty"`
+	NotNullViaNotValid       bool             `yaml:"not_null_via_not_valid,omitempty"`
 	AssumeValidated          bool             `yaml:"assume_validated,omitempty"`
 	EvaluateLiterals         bool             `yaml:"evaluate_literals,omitempty"`
 	Timing                   bool             `yaml:"timing,omitempty"`
@@ -151,6 +152,7 @@ func TestApply(t *testing.T) {
 				ForceIndexConcurrently:   tc.ForceIndexConcurrently,
 				BulkAlter:                tc.BulkAlter,
 				NotNullViaCheck:          tc.NotNullViaCheck,
+				NotNullViaNotValid:       tc.NotNullViaNotValid,
 				AssumeValidated:          tc.AssumeValidated,
 				EvaluateLiterals:         tc.EvaluateLiterals,
 				Timing:                   tc.Timing,
@@ -186,6 +188,7 @@ func TestApply(t *testing.T) {
 					DisableIndexConcurrently: tc.DisableIndexConcurrently,
 					ForceIndexConcurrently:   tc.ForceIndexConcurrently,
 					NotNullViaCheck:          tc.NotNullViaCheck,
+					NotNullViaNotValid:       tc.NotNullViaNotValid,
 					AssumeValidated:          tc.AssumeValidated,
 					EvaluateLiterals:         tc.EvaluateLiterals,
 					PreSQL:                   tc.PreSQL,
@@ -1731,6 +1734,89 @@ func TestApply_NotNullViaCheck_Transaction(t *testing.T) {
 		}, io.Discard)
 		require.NoError(t, err)
 	})
+}
+
+func TestApply_NotNullViaNotValid_Transaction(t *testing.T) {
+	ctx := context.Background()
+	conn := testutil.ConnectDB(t)
+	defer conn.Close(ctx)
+	if testutil.ServerMajorVersion(t, ctx, conn) < 18 {
+		t.Skip("requires PostgreSQL 18 or later")
+	}
+
+	desiredFile := filepath.Join(t.TempDir(), "desired.sql")
+	require.NoError(t, os.WriteFile(desiredFile, []byte(`CREATE TABLE public.users (
+    id integer NOT NULL,
+    -- pista:not-null-via-not-valid
+    name text NOT NULL
+);`), 0o644))
+
+	client := NewClient(&Options{
+		ConnString: conn.Config().ConnString(),
+		Schemas:    []string{"public"},
+	})
+
+	t.Run("--with-tx is refused", func(t *testing.T) {
+		testutil.SetupDB(t, ctx, conn, `CREATE TABLE public.users (id integer NOT NULL, name text);`)
+		_, err := client.Apply(ctx, &ApplyOptions{
+			Files:  []string{desiredFile},
+			WithTx: true,
+		}, io.Discard)
+		require.EqualError(t, err, "--with-tx cannot be used with NOT NULL added through a NOT VALID constraint")
+	})
+
+	t.Run("--try-tx runs without a transaction", func(t *testing.T) {
+		testutil.SetupDB(t, ctx, conn, `CREATE TABLE public.users (id integer NOT NULL, name text);`)
+		var buf bytes.Buffer
+		_, err := client.Apply(ctx, &ApplyOptions{
+			Files: []string{desiredFile},
+			TryTx: true,
+		}, &buf)
+		require.NoError(t, err)
+		assert.Contains(t, buf.String(), "VALIDATE CONSTRAINT users_name_not_null")
+		assert.Contains(t, buf.String(), "-- Transaction skipped: plan contains NOT NULL added through a NOT VALID constraint")
+		assert.NotContains(t, buf.String(), "-- Transaction started")
+	})
+
+	// Only the ADD holds ACCESS EXCLUSIVE; VALIDATE alone blocks neither
+	// reads nor writes, so a transaction costs nothing.
+	t.Run("--with-tx is accepted when only VALIDATE is left", func(t *testing.T) {
+		testutil.SetupDB(t, ctx, conn, `CREATE TABLE public.users (id integer NOT NULL, name text);
+ALTER TABLE public.users ADD CONSTRAINT users_name_not_null NOT NULL name NOT VALID;`)
+		var buf bytes.Buffer
+		_, err := client.Apply(ctx, &ApplyOptions{
+			Files:  []string{desiredFile},
+			WithTx: true,
+		}, &buf)
+		require.NoError(t, err)
+		assert.Contains(t, buf.String(), "VALIDATE CONSTRAINT users_name_not_null")
+	})
+}
+
+func TestApplyOptions_NotNullViaNotValid_Xor(t *testing.T) {
+	for _, args := range [][]string{
+		{"--not-null-via-not-valid", "--with-tx", "schema.sql"},
+		{"--not-null-via-not-valid", "--not-null-via-check", "schema.sql"},
+	} {
+		parser, err := kong.New(&ApplyOptions{})
+		require.NoError(t, err)
+		_, err = parser.Parse(args)
+		require.Error(t, err, args)
+		assert.Contains(t, err.Error(), "--not-null-via-not-valid", args)
+	}
+
+	for _, opts := range []any{&PlanOptions{}, &DiffOptions{}} {
+		parser, err := kong.New(opts)
+		require.NoError(t, err)
+		_, err = parser.Parse([]string{"--not-null-via-not-valid", "--not-null-via-check", "a.sql", "b.sql"})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "--not-null-via-not-valid")
+	}
+
+	parser, err := kong.New(&ApplyOptions{})
+	require.NoError(t, err)
+	_, err = parser.Parse([]string{"--not-null-via-not-valid", "--try-tx", "schema.sql"})
+	require.NoError(t, err)
 }
 
 func TestApplyOptions_NotNullViaCheck_XorWithTx(t *testing.T) {

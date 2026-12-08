@@ -1,4 +1,4 @@
-recorded_at: 2026-11-21T01:39:21Z
+recorded_at: 2026-12-08T13:42:08Z
 server_version: "16.16"
 exchanges:
   - query: SELECT sys.dsql_major_version()
@@ -6,6 +6,11 @@ exchanges:
     types: [int4]
     rows:
       - ["1"]
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -565,6 +570,11 @@ exchanges:
     param_types: [_name]
     columns: [oid, nspname, relname, data_type, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle, unlogged, owner_table, owner_column, comment]
     types: [oid, name, name, text, int8, int8, int8, int8, int8, bool, bool, name, name, text]
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -1147,6 +1157,11 @@ exchanges:
     complete: CALL
   - query: SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY
     complete: SET
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -1263,6 +1278,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -1359,12 +1377,12 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -1991,6 +2009,11 @@ exchanges:
     param_types: [_name]
     columns: [oid, nspname, relname, data_type, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle, unlogged, owner_table, owner_column, comment]
     types: [oid, name, name, text, int8, int8, int8, int8, int8, bool, bool, name, name, text]
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -2107,6 +2130,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -2203,12 +2229,12 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -2867,6 +2893,11 @@ exchanges:
     complete: CALL
   - query: SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY
     complete: SET
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -2983,6 +3014,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -3079,13 +3113,13 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -3833,6 +3867,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -3929,13 +3966,13 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -4567,6 +4604,11 @@ exchanges:
     types: [oid, name, name, text, int8, int8, int8, int8, int8, bool, bool, name, name, text]
   - query: SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY
     complete: SET
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -4683,6 +4725,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -4779,13 +4824,13 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -5415,6 +5460,11 @@ exchanges:
     param_types: [_name]
     columns: [oid, nspname, relname, data_type, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle, unlogged, owner_table, owner_column, comment]
     types: [oid, name, name, text, int8, int8, int8, int8, int8, bool, bool, name, name, text]
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -5531,6 +5581,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -5627,13 +5680,13 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -6356,6 +6409,11 @@ exchanges:
     complete: CREATE INDEX
   - query: SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY
     complete: SET
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -6472,6 +6530,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -6568,13 +6629,13 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -7204,6 +7265,11 @@ exchanges:
     param_types: [_name]
     columns: [oid, nspname, relname, data_type, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle, unlogged, owner_table, owner_column, comment]
     types: [oid, name, name, text, int8, int8, int8, int8, int8, bool, bool, name, name, text]
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -7320,6 +7386,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -7416,13 +7485,13 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -8149,6 +8218,11 @@ exchanges:
     rows:
       - [t]
     complete: CALL
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -8265,6 +8339,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -8361,13 +8438,13 @@ exchanges:
       	
     args: ['{16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -9036,6 +9113,11 @@ exchanges:
     complete: CALL
   - query: SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY
     complete: SET
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -9153,6 +9235,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -9249,17 +9334,17 @@ exchanges:
       	
     args: ['{16391,16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16391", id, t, bigint, null, t, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", user_id, t, bigint, null, f, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", title, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16391", body, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16391", id, t, bigint, null, t, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", user_id, t, bigint, null, f, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", title, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16391", body, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -9892,6 +9977,11 @@ exchanges:
     param_types: [_name]
     columns: [oid, nspname, relname, data_type, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle, unlogged, owner_table, owner_column, comment]
     types: [oid, name, name, text, int8, int8, int8, int8, int8, bool, bool, name, name, text]
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -10009,6 +10099,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -10105,17 +10198,17 @@ exchanges:
       	
     args: ['{16391,16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16391", id, t, bigint, null, t, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", user_id, t, bigint, null, f, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", title, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16391", body, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16391", id, t, bigint, null, t, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", user_id, t, bigint, null, f, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", title, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16391", body, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -10754,6 +10847,11 @@ exchanges:
     complete: ALTER TABLE
   - query: SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY
     complete: SET
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -10871,6 +10969,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -10967,16 +11068,16 @@ exchanges:
       	
     args: ['{16391,16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16391", id, t, bigint, null, t, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", user_id, t, bigint, null, f, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", title, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16391", id, t, bigint, null, t, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", user_id, t, bigint, null, f, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", title, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH
@@ -11609,6 +11710,11 @@ exchanges:
     param_types: [_name]
     columns: [oid, nspname, relname, data_type, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle, unlogged, owner_table, owner_column, comment]
     types: [oid, name, name, text, int8, int8, int8, int8, int8, bool, bool, name, name, text]
+  - query: SELECT current_setting('server_version_num')::int
+    columns: [current_setting]
+    types: [int4]
+    rows:
+      - ["160016"]
   - query: |2-
 
       		WITH
@@ -11726,6 +11832,9 @@ exchanges:
       			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
       			-- so the LEFT JOIN yields NULL there.
       			nn.conname AS not_null_name,
+      			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+      			-- already true then, so only this tells the column apart.
+      			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
       			-- Kept on a serial column too, for a desired schema that writes
       			-- the nextval() default out rather than the serial type.
       			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -11822,16 +11931,16 @@ exchanges:
       	
     args: ['{16391,16384}']
     param_types: [_oid]
-    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
-    types: [oid, name, bool, text, text, bool, name, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
+    columns: [attrelid, attname, attislocal, type_name, serial_sequence, attnotnull, not_null_name, not_null_not_valid, default, attidentity, attgenerated, collation, storage_type, type_storage, compression, description, seqstart, seqmin, seqmax, seqincrement, seqcache, seqcycle]
+    types: [oid, name, bool, text, text, bool, name, bool, text, char, char, text, text, text, text, text, int8, int8, int8, int8, int8, bool]
     rows:
-      - ["16384", id, t, bigint, null, t, null, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
-      - ["16384", name, t, text, null, t, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", email, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16384", status, t, text, null, f, null, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
-      - ["16391", id, t, bigint, null, t, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", user_id, t, bigint, null, f, null, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
-      - ["16391", title, t, text, null, f, null, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", id, t, bigint, null, t, null, f, null, a, "", null, plain, plain, "", null, "1", "1", "9223372036854775807", "1", "1", f]
+      - ["16384", name, t, text, null, t, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", email, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16384", status, t, text, null, f, null, f, '''active''::text', "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
+      - ["16391", id, t, bigint, null, t, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", user_id, t, bigint, null, f, null, f, null, "", "", null, plain, plain, "", null, null, null, null, null, null, null]
+      - ["16391", title, t, text, null, f, null, f, null, "", "", null, extended, extended, lz4, null, null, null, null, null, null, null]
   - query: |2-
 
       		WITH

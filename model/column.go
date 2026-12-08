@@ -76,6 +76,10 @@ type Column struct {
 	// --not-null-via-check. Only the desired side sets it, and it only shapes
 	// the statements that add NOT NULL to an existing column.
 	NotNullViaCheck bool `json:"-"`
+	// NotNullViaNotValid is set by -- pista:not-null-via-not-valid and
+	// --not-null-via-not-valid. Only the desired side sets it, and it only
+	// shapes the statements that add NOT NULL to an existing column.
+	NotNullViaNotValid bool `json:"-"`
 	// Backfill is the value that -- pista:backfill gives the rows a new
 	// NOT NULL column is added to. Only the desired side sets it, and it only
 	// shapes ADD COLUMN.
@@ -85,11 +89,16 @@ type Column struct {
 	// otherwise. The type name is a serial type only when the sequence has
 	// the default name. Default holds the nextval() in both cases. A serial
 	// type does not write it, because PostgreSQL rejects a default with it.
-	SerialSequence *string        `json:"serial_sequence"`
-	NotNull        bool           `json:"not_null"`
-	NotNullName    *string        `json:"not_null_name"`
-	Default        *string        `json:"default"`
-	Identity       ColumnIdentity `json:"identity"`
+	SerialSequence *string `json:"serial_sequence"`
+	NotNull        bool    `json:"not_null"`
+	NotNullName    *string `json:"not_null_name"`
+	// NotNullNotValid is set by the catalog when the column's NOT NULL
+	// constraint is NOT VALID, which PostgreSQL 18 allows. The column still
+	// reads as NotNull: new rows are checked, and only the existing ones are
+	// not.
+	NotNullNotValid bool           `json:"not_null_not_valid"`
+	Default         *string        `json:"default"`
+	Identity        ColumnIdentity `json:"identity"`
 	// IdentitySeq holds the sequence parameters of an identity column. It is
 	// nil when the column is not an identity column.
 	IdentitySeq *IdentitySequence `json:"identity_sequence"`
