@@ -1,0 +1,14 @@
+# A serial column whose NOT NULL was dropped gets it back, and nothing else.
+init: |
+  CREATE TABLE public.items (
+      id serial,
+      v integer
+  );
+  ALTER TABLE public.items ALTER COLUMN id DROP NOT NULL;
+desired: |
+  CREATE TABLE public.items (
+      id serial,
+      v integer
+  );
+plan: |
+  ALTER TABLE public.items ALTER COLUMN id SET NOT NULL;

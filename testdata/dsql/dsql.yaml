@@ -1,4 +1,4 @@
-recorded_at: 2026-12-08T13:42:08Z
+recorded_at: 2026-12-08T14:47:00Z
 server_version: "16.16"
 exchanges:
   - query: SELECT sys.dsql_major_version()
@@ -545,9 +545,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -1109,9 +1117,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -1242,12 +1258,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -1984,9 +2003,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -2094,12 +2121,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -2836,9 +2866,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -2978,12 +3016,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -3724,9 +3765,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -3831,12 +3880,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -4577,9 +4629,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -4689,12 +4749,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -5435,9 +5498,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -5545,12 +5616,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -6291,9 +6365,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -6494,12 +6576,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -7240,9 +7325,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -7350,12 +7443,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -8096,9 +8192,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -8303,12 +8407,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -9049,9 +9156,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -9199,12 +9314,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -9952,9 +10070,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -10063,12 +10189,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -10816,9 +10945,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -10933,12 +11070,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -11685,9 +11825,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
@@ -11796,12 +11944,15 @@ exchanges:
       			-- stays.
       			a.attislocal,
       			-- A serial type only while the sequence has the default name, the
-      			-- column's type and the default options for that type. Any other
+      			-- column's type and the default options for that type, and while
+      			-- the column has the validated NOT NULL serial gives it. Any other
       			-- column that takes its default from a sequence it owns keeps its
       			-- own type and default, and catalog/sequences.go reads the
       			-- sequence, so that dump writes its name and options.
       			CASE
       				WHEN s.is_serial
+      				AND a.attnotnull
+      				AND COALESCE(nn.convalidated, true)
       				AND seqc.relname = tc.relname || '_' || a.attname || '_seq'
       				AND sq.seqtypid = a.atttypid
       				AND (sq.seqstart, sq.seqincrement, sq.seqmin, sq.seqcache, sq.seqcycle) = (1, 1, 1, 1, false)
@@ -12548,9 +12699,17 @@ exchanges:
       			-- The sequence of a column that catalog/columns.go reads as a
       			-- serial: an integer column takes its default from it, and it
       			-- has the default name, the column's type and the default
-      			-- options for that type.
+      			-- options for that type, and the column has a validated NOT NULL.
       			AND NOT COALESCE(
       				a.attidentity = ''
+      				AND a.attnotnull
+      				AND NOT EXISTS (
+      					SELECT 1 FROM pg_catalog.pg_constraint nn
+      					WHERE nn.conrelid = a.attrelid
+      					AND nn.contype = 'n'
+      					AND nn.conkey = ARRAY[a.attnum]
+      					AND NOT nn.convalidated
+      				)
       				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
       				AND c.relname = rc.relname || '_' || a.attname || '_seq'
       				AND s.seqtypid = a.atttypid
