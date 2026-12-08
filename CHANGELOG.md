@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+* `dump` writes a serial column whose `NOT NULL` was dropped as an integer column with a `nextval()` default and its own sequence. It used to write `serial`, which is `NOT NULL`, so the dump planned `SET NOT NULL`. On PostgreSQL 18, a column whose `NOT NULL` is `NOT VALID` is written the same way.
+
 * `-- pista:not-null-via-not-valid` and `--not-null-via-not-valid` add `NOT NULL` to an existing column on PostgreSQL 18 as `ADD CONSTRAINT ... NOT NULL ... NOT VALID` and `VALIDATE CONSTRAINT`, so the table scan does not block reads and writes. The constraint takes the column's `NOT NULL` name, or `<table>_<column>_not_null`. A `VALIDATE CONSTRAINT` that failed is run again by the next plan. They are errors on an older server and together with `-- pista:not-null-via-check` or `--not-null-via-check`. `apply --with-tx` refuses a plan that adds such a constraint, and `apply --try-tx` runs it without a transaction.
 
 * `dump --json` writes `not_null_not_valid` on a column, true when its `NOT NULL` constraint is `NOT VALID` (PostgreSQL 18).

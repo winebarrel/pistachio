@@ -66,9 +66,17 @@ func (c *Catalog) Sequences(ctx context.Context) (*orderedmap.Map[string, *model
 			-- The sequence of a column that catalog/columns.go reads as a
 			-- serial: an integer column takes its default from it, and it
 			-- has the default name, the column's type and the default
-			-- options for that type.
+			-- options for that type, and the column has a validated NOT NULL.
 			AND NOT COALESCE(
 				a.attidentity = ''
+				AND a.attnotnull
+				AND NOT EXISTS (
+					SELECT 1 FROM pg_catalog.pg_constraint nn
+					WHERE nn.conrelid = a.attrelid
+					AND nn.contype = 'n'
+					AND nn.conkey = ARRAY[a.attnum]
+					AND NOT nn.convalidated
+				)
 				AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
 				AND c.relname = rc.relname || '_' || a.attname || '_seq'
 				AND s.seqtypid = a.atttypid

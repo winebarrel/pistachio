@@ -1,0 +1,17 @@
+init: |
+  CREATE TABLE public.items (
+      id serial,
+      v integer
+  );
+  ALTER TABLE public.items ALTER COLUMN id DROP NOT NULL;
+desired: |
+  CREATE TABLE public.items (
+      id serial,
+      v integer
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      id serial NOT NULL,
+      v integer
+  );
