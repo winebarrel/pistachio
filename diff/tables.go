@@ -106,25 +106,39 @@ func generatedExprChanged(current, desired *model.Column) bool {
 // the desired schema, whose generated expression goes out as SET EXPRESSION.
 // It reads the current columns after the renames, as diffColumns does, so a
 // rename alone is not a change. A partition declares no columns of its own.
-func expressionChangedColumns(fqtn string, current, desired *model.Table) []string {
+//
+// PostgreSQL refuses SET EXPRESSION on a virtual column of a table that has
+// a CHECK constraint, whichever columns the CHECK reads, so that is an error.
+func expressionChangedColumns(fqtn string, current, desired *model.Table) ([]string, error) {
 	if desired.IsPartitionChild() {
-		return nil
+		return nil, nil
 	}
 	_, currentCols, err := detectColumnRenames(fqtn, current.Columns, desired.Columns)
 	if err != nil {
 		// diffColumns reports it.
-		return nil
+		return nil, nil
 	}
 	if columnRenames := collectColumnRenames(desired.Columns); len(columnRenames) > 0 {
 		currentCols = rewriteColumnRefsInGenerated(currentCols, columnRenames)
 	}
+	hasCheck := false
+	for con := range current.Constraints.Values() {
+		if con.Type.IsCheckConstraint() {
+			hasCheck = true
+			break
+		}
+	}
 	var cols []string
 	for name, desiredCol := range desired.Columns.All() {
 		if currentCol, ok := currentCols.GetOk(name); ok && generatedExprChanged(currentCol, desiredCol) {
-			cols = append(cols, fqtn+"."+model.Ident(name))
+			col := fqtn + "." + model.Ident(name)
+			if desiredCol.Generated == 'v' && hasCheck {
+				return nil, fmt.Errorf("column %s: PostgreSQL cannot change the expression of a virtual generated column on a table with a CHECK constraint", col)
+			}
+			cols = append(cols, col)
 		}
 	}
-	return cols
+	return cols, nil
 }
 
 // tableRetyped reports whether a column of the table goes out as SET DATA
@@ -266,7 +280,11 @@ func DiffTables(current, desired *orderedmap.Map[string, *model.Table], dc DropC
 				}
 			}
 			result.RetypedColumns = append(result.RetypedColumns, retypedColumns(k, currentKey, currentTable, desiredTable, original)...)
-			result.ExpressionChangedColumns = append(result.ExpressionChangedColumns, expressionChangedColumns(k, currentTable, desiredTable)...)
+			exprCols, err := expressionChangedColumns(k, currentTable, desiredTable)
+			if err != nil {
+				return nil, err
+			}
+			result.ExpressionChangedColumns = append(result.ExpressionChangedColumns, exprCols...)
 			// The table's name in the database: a rename has already given
 			// currentTable the desired one.
 			dbName := currentTable.Name
@@ -737,12 +755,6 @@ func diffColumns(fqtn string, current, desired *orderedmap.Map[string, *model.Co
 				return nil, nil, nil, nil, fmt.Errorf("column %s.%s: cannot toggle GENERATED; DROP COLUMN + ADD COLUMN is required",
 					fqtn, model.Ident(name))
 			}
-			if generatedExprChanged(currentCol, desiredCol) {
-				// PostgreSQL 17 changes the expression in place. The caller
-				// refuses an older server, which has no way but DROP COLUMN
-				// + ADD COLUMN.
-				stmts = append(stmts, "ALTER TABLE "+fqtn+" ALTER COLUMN "+model.Ident(name)+" SET EXPRESSION AS ("+*desiredCol.Default+");")
-			}
 			stmts = append(stmts, alterColumnSQL(fqtn, currentCol, desiredCol)...)
 			if s := dropNotNullSQL(fqtn, currentCol, desiredCol); s != "" {
 				notNullDrops = append(notNullDrops, s)
@@ -857,6 +869,14 @@ func alterColumnSQL(fqtn string, current, desired *model.Column) []string {
 			sql += " USING " + *desired.RetypeUsing
 		}
 		stmts = append(stmts, sql+";")
+	}
+
+	// A generated expression changes after the type, so the new values are
+	// computed into the new type, and before SET NOT NULL, which checks them.
+	// PostgreSQL 17 changes it in place. The caller refuses an older server,
+	// which has no way but DROP COLUMN + ADD COLUMN.
+	if generatedExprChanged(current, desired) {
+		stmts = append(stmts, "ALTER TABLE "+fqtn+" ALTER COLUMN "+colIdent+" SET EXPRESSION AS ("+*desired.Default+");")
 	}
 
 	curIsIdent := current.Identity.IsIdentityColumn()

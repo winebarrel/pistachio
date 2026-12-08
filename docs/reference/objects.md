@@ -234,6 +234,8 @@ pista: error: column public.t.total: changing a GENERATED expression requires Po
 
 `pista diff` reads no server, so it writes `SET EXPRESSION` without the check.
 
+`SET EXPRESSION` comes after a type change of the column, so the new values are computed into the new type, and before `SET NOT NULL`. PostgreSQL refuses `SET EXPRESSION` on a `VIRTUAL` column of a table that has a `CHECK` constraint, whichever columns the constraint reads, so that change is an error at plan time.
+
 A column reference that names the column's own table, as in `items.qty` or `public.items.qty`, is read without the prefix, as PostgreSQL stores it.
 
 A column cannot become generated or plain in place, and a generated column cannot change between `STORED` and `VIRTUAL` in place. Either is an error at plan time:
