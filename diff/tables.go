@@ -225,7 +225,13 @@ func DiffTables(current, desired *orderedmap.Map[string, *model.Table], dc DropC
 				}
 			}
 			result.RetypedColumns = append(result.RetypedColumns, retypedColumns(k, currentKey, currentTable, desiredTable, original)...)
-			tableResult, err := diffTable(currentTable, desiredTable, indexColumns(desired, desiredTable, currentTable), dc)
+			// The table's name in the database: a rename has already given
+			// currentTable the desired one.
+			dbName := currentTable.Name
+			if t, ok := original.GetOk(currentKey); ok {
+				dbName = t.Name
+			}
+			tableResult, err := diffTable(currentTable, desiredTable, dbName, indexColumns(desired, desiredTable, currentTable), dc)
 			if err != nil {
 				return nil, err
 			}
@@ -444,7 +450,11 @@ type tableDiffResult struct {
 
 // diffTable diffs one table. columns are the ones its indexes are compared
 // against; see indexColumns.
-func diffTable(current, desired *model.Table, columns *orderedmap.Map[string, *model.Column], dc DropChecker) (*tableDiffResult, error) {
+//
+// dbName is the table's name in the database, before any rename this plan
+// makes. PostgreSQL named a NOT NULL constraint from it, and a table rename
+// leaves the constraint's name alone.
+func diffTable(current, desired *model.Table, dbName string, columns *orderedmap.Map[string, *model.Column], dc DropChecker) (*tableDiffResult, error) {
 	dc = normalizeDropChecker(dc)
 	result := &tableDiffResult{}
 	fqtn := desired.FQTN()
@@ -518,7 +528,7 @@ func diffTable(current, desired *model.Table, columns *orderedmap.Map[string, *m
 		current = &clone
 	}
 	result.ViaCheckSetNotNull = viaCheckSetNotNull
-	viaNotValidStmts, viaNotValidAdded := notNullViaNotValidSQL(fqtn, current, desired)
+	viaNotValidStmts, viaNotValidAdded := notNullViaNotValidSQL(fqtn, dbName, current, desired)
 	result.ViaNotValidAdded = viaNotValidAdded
 
 	// Rewrite column references in dependent objects so that subsequent diffs
@@ -545,7 +555,9 @@ func diffTable(current, desired *model.Table, columns *orderedmap.Map[string, *m
 	// rebuilds the CHECK constraints on the column, and fails on one the new
 	// type rejects. Without a type change, a CHECK the plan removes stays
 	// until the column statements have run, so that SET NOT NULL can take a
-	// validated CHECK (col IS NOT NULL) as proof and skip the scan.
+	// validated CHECK (col IS NOT NULL) as proof and skip the scan. A NOT
+	// NULL constraint added NOT VALID takes no such proof, so it goes after
+	// the CHECK drops, which may free the name it takes.
 	if tableRetyped(fqtn, current, desired) {
 		result.Stmts = append(result.Stmts, conDrops...)
 		result.Stmts = append(result.Stmts, checkDrops...)
@@ -556,8 +568,8 @@ func diffTable(current, desired *model.Table, columns *orderedmap.Map[string, *m
 		result.Stmts = append(result.Stmts, conDrops...)
 		result.Stmts = append(result.Stmts, colStmts...)
 		result.Stmts = append(result.Stmts, viaCheckStmts...)
-		result.Stmts = append(result.Stmts, viaNotValidStmts...)
 		result.Stmts = append(result.Stmts, checkDrops...)
+		result.Stmts = append(result.Stmts, viaNotValidStmts...)
 	}
 	result.DisallowedDropStmts = append(result.DisallowedDropStmts, colDisallowed...)
 	result.Stmts = append(result.Stmts, conStmts...)
@@ -986,7 +998,10 @@ func notNullViaCheckSQL(fqtn string, current, desired *model.Table) (stmts, setN
 // NOT VALID, and the statements validate it. added reports whether a
 // constraint is added, which only a run outside a transaction does without
 // blocking reads and writes.
-func notNullViaNotValidSQL(fqtn string, current, desired *model.Table) (stmts []string, added bool) {
+//
+// dbName is the table's name in the database, which the name of a constraint
+// left NOT VALID is made from: a table rename does not rename it.
+func notNullViaNotValidSQL(fqtn, dbName string, current, desired *model.Table) (stmts []string, added bool) {
 	for name, desiredCol := range desired.Columns.All() {
 		if !desiredCol.NotNullViaNotValid || !desiredCol.NotNull || desiredCol.Identity.IsIdentityColumn() {
 			continue
@@ -1011,7 +1026,7 @@ func notNullViaNotValidSQL(fqtn string, current, desired *model.Table) (stmts []
 		case currentCol.NotNullNotValid:
 			// The name the constraint has once the column statements have
 			// run: alterColumnSQL renames it only when both sides name it.
-			conName := parser.MakeObjectName(current.Name, currentName, "not_null")
+			conName := parser.MakeObjectName(dbName, currentName, "not_null")
 			if currentCol.NotNullName != nil {
 				conName = *currentCol.NotNullName
 				if desiredCol.NotNullName != nil {

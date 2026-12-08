@@ -1,0 +1,26 @@
+min_pg: 18
+drop_policy:
+  allow_drop: [constraint]
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      CONSTRAINT users_email_nn CHECK (email IS NOT NULL)
+  );
+  INSERT INTO public.users VALUES (1, 'e');
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      -- pista:not-null-via-not-valid
+      email text CONSTRAINT users_email_nn NOT NULL
+  );
+applied_sql: |
+  ALTER TABLE public.users DROP CONSTRAINT users_email_nn;
+  ALTER TABLE public.users ADD CONSTRAINT users_email_nn NOT NULL email NOT VALID;
+  ALTER TABLE public.users VALIDATE CONSTRAINT users_email_nn;
+applied: |
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text CONSTRAINT users_email_nn NOT NULL
+  );
