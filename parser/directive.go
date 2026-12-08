@@ -335,8 +335,9 @@ func normalizeUnqualifiedDirective(s string) string {
 
 // extractStmtDirectives scans raw SQL for `-- pista:renamed-from <name>` comments
 // that appear in each statement's raw text region (including leading comments).
-// pg_query includes leading comments in StmtLocation/StmtLen, so we scan the
-// raw text of each statement for the directive.
+// pgast.Parse starts StmtLocation/StmtLen after the previous statement's
+// semicolon, so the leading comments are part of each statement's text and
+// we scan it for the directive.
 // Returns a map from StmtLocation to the old name string.
 func extractStmtDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]string {
 	directives := make(map[int32]string)
