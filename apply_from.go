@@ -95,12 +95,13 @@ func (client *Client) ApplyFrom(ctx context.Context, options *ApplyFromOptions, 
 	}
 
 	if err := scoped.applyStmts(ctx, conn, &applyInput{
-		PreSQL:               plan.PreSQL,
-		ConcurrentlyPreSQL:   plan.ConcurrentlyPreSQL,
-		HasConcurrentlyIndex: plan.HasConcurrentlyIndex,
-		HasNotNullViaCheck:   plan.HasNotNullViaCheck,
-		Stmts:                plan.Stmts,
-		ExecuteStmts:         plan.ExecuteStmts,
+		PreSQL:                plan.PreSQL,
+		ConcurrentlyPreSQL:    plan.ConcurrentlyPreSQL,
+		HasConcurrentlyIndex:  plan.HasConcurrentlyIndex,
+		HasNotNullViaCheck:    plan.HasNotNullViaCheck,
+		HasNotNullViaNotValid: plan.HasNotNullViaNotValid,
+		Stmts:                 plan.Stmts,
+		ExecuteStmts:          plan.ExecuteStmts,
 	}, &options.ExecOptions, w, result); err != nil {
 		return nil, err
 	}

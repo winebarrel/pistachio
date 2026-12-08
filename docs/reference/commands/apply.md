@@ -115,7 +115,10 @@ The [general options](index.md#general-options) apply as well.
 :   Merge consecutive `ALTER TABLE` actions on one table into one statement. Only column and constraint actions are merged. Foreign keys, `RENAME`, `VALIDATE CONSTRAINT`, row-level security toggles, storage parameters and skipped drops remain separate. The `-- pista:bulk-alter` directive does the same for one table. The environment variable is `PISTA_BULK_ALTER`.
 
 `--not-null-via-check`
-:   Do what `-- pista:not-null-via-check` does for every column. This option cannot be used with `--with-tx`. The environment variable is `PISTA_NOT_NULL_VIA_CHECK`.
+:   Do what `-- pista:not-null-via-check` does for every column. This option cannot be used with `--with-tx`. This option cannot be used with `--not-null-via-not-valid`. The environment variable is `PISTA_NOT_NULL_VIA_CHECK`.
+
+`--not-null-via-not-valid`
+:   Do what `-- pista:not-null-via-not-valid` does for every column. It requires PostgreSQL 18. This option cannot be used with `--with-tx`. This option cannot be used with `--not-null-via-check`. The environment variable is `PISTA_NOT_NULL_VIA_NOT_VALID`.
 
 `--assume-validated`
 :   Treat every table constraint, domain constraint and foreign key as validated. `NOT VALID` in the desired schema is ignored. Neither `NOT VALID` nor `VALIDATE CONSTRAINT` is run. The environment variable is `PISTA_ASSUME_VALIDATED`.

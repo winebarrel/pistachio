@@ -9,6 +9,7 @@ A directive that follows code or a `/* ... */` comment on the same line is an er
 | `renamed-from` | old name (required) | tables, views, enums, enum values, domains, composite types, composite attributes, sequences, columns, constraints, foreign keys, indexes, policies, triggers | Renames the object instead of dropping and creating it. |
 | `retype-using` | expression (required) | columns | Gives the `USING` expression of a column type change. |
 | `not-null-via-check` | none | columns | Adds `NOT NULL` to an existing column through a `CHECK` constraint. |
+| `not-null-via-not-valid` | none | columns | Adds `NOT NULL` to an existing column through a `NOT NULL` constraint added `NOT VALID` (PostgreSQL 18). |
 | `backfill` | value (required) | columns | Sets the value of the existing rows when a `NOT NULL` column is added. |
 | `execute` | check SQL (optional) | any statement | Runs non-managed SQL after the managed DDL. |
 | `execute-first` | check SQL (optional) | any statement | Runs non-managed SQL before the managed DDL. |
@@ -127,6 +128,38 @@ If a row holds NULL, `VALIDATE CONSTRAINT` fails and the `CHECK` stays as `NOT V
 The statements must run outside a transaction. In a transaction, the lock that `ADD CONSTRAINT` takes is held until the end, and `VALIDATE CONSTRAINT` blocks reads and writes too. So `apply --with-tx` refuses the plan, and `apply --try-tx` runs it without a transaction. `--bulk-alter` keeps `SET NOT NULL` in a statement of its own.
 
 `--not-null-via-check` does the same for every column. The directive does nothing when the column is new or already `NOT NULL`, so you can leave it in the file.
+
+## -- pista:not-null-via-not-valid
+
+Adds `NOT NULL` to an existing column in two statements instead of one `SET NOT NULL`. It requires PostgreSQL 18. Write the directive inside `CREATE TABLE`, on the line before the column.
+
+```sql
+CREATE TABLE public.users (
+    id integer NOT NULL,
+    -- pista:not-null-via-not-valid
+    email text NOT NULL,
+    CONSTRAINT users_pkey PRIMARY KEY (id)
+);
+```
+
+If `email` was nullable, the plan is:
+
+```sql
+ALTER TABLE public.users ADD CONSTRAINT users_email_not_null NOT NULL email NOT VALID;
+ALTER TABLE public.users VALIDATE CONSTRAINT users_email_not_null;
+```
+
+`ADD CONSTRAINT ... NOT VALID` takes ACCESS EXCLUSIVE but does not read the rows, and new rows are checked from then on. `VALIDATE CONSTRAINT` then reads the rows, and its lock does not block reads and writes.
+
+The constraint takes the name the column gives it, as in `email text CONSTRAINT users_email_nn NOT NULL`. Without one, it is named `<table>_<column>_not_null`, the name PostgreSQL gives an unnamed `NOT NULL`. A name longer than 63 bytes is shortened the way PostgreSQL shortens a generated name. The constraint stays after the plan has run: it is the column's `NOT NULL`.
+
+If a row holds NULL, `VALIDATE CONSTRAINT` fails and the constraint stays as `NOT VALID`. Fix the rows and run `apply` again. While the directive is on the column, the next plan is `VALIDATE CONSTRAINT`. Without it, a `NOT VALID` `NOT NULL` is not validated, and the column plans clean against `NOT NULL`. `--assume-validated` leaves it alone too.
+
+The statements must run outside a transaction, for the reason given under `-- pista:not-null-via-check`. So `apply --with-tx` refuses the plan, and `apply --try-tx` runs it without a transaction. A plan that only validates runs in a transaction.
+
+On a server older than PostgreSQL 18, the directive is an error. So is a column that has both `-- pista:not-null-via-check` and this directive.
+
+`--not-null-via-not-valid` does the same for every column. The directive does nothing when the column is new or already `NOT NULL` and validated, so you can leave it in the file.
 
 ## -- pista:backfill
 

@@ -61,6 +61,9 @@ func (c *Catalog) ListColumnsByTables(ctx context.Context, tables []*model.Table
 			-- contype='n' and a single conkey entry. Pre-PG18 has no such row,
 			-- so the LEFT JOIN yields NULL there.
 			nn.conname AS not_null_name,
+			-- PG18 can add a NOT NULL constraint NOT VALID. attnotnull is
+			-- already true then, so only this tells the column apart.
+			COALESCE(NOT nn.convalidated, false) AS not_null_not_valid,
 			-- Kept on a serial column too, for a desired schema that writes
 			-- the nextval() default out rather than the serial type.
 			pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) AS default,
@@ -191,6 +194,7 @@ func (c *Catalog) ListColumnsByTables(ctx context.Context, tables []*model.Table
 			&col.SerialSequence,
 			&col.NotNull,
 			&col.NotNullName,
+			&col.NotNullNotValid,
 			&col.Default,
 			&col.Identity,
 			&col.Generated,

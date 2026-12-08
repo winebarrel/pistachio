@@ -21,7 +21,8 @@ type PlanOptions struct {
 	DisableIndexConcurrently bool     `xor:"index-concurrently" env:"PISTA_DISABLE_INDEX_CONCURRENTLY" help:"Ignore CONCURRENTLY opt-ins (directive and inline) and emit plain CREATE/DROP INDEX."`
 	ForceIndexConcurrently   bool     `xor:"index-concurrently" env:"PISTA_FORCE_INDEX_CONCURRENTLY" help:"Force CONCURRENTLY on every CREATE/DROP INDEX, including pure drops."`
 	BulkAlter                bool     `env:"PISTA_BULK_ALTER" help:"Combine consecutive ALTER TABLE actions on the same table into a single statement. FK changes, RENAME, VALIDATE CONSTRAINT, RLS toggles, and skipped DROPs stay separate."`
-	NotNullViaCheck          bool     `env:"PISTA_NOT_NULL_VIA_CHECK" help:"Add NOT NULL to existing columns through a temporary CHECK constraint, so the table scan does not block reads and writes. The same as -- pista:not-null-via-check on every column."`
+	NotNullViaCheck          bool     `xor:"not-null-route" env:"PISTA_NOT_NULL_VIA_CHECK" help:"Add NOT NULL to existing columns through a temporary CHECK constraint, so the table scan does not block reads and writes. The same as -- pista:not-null-via-check on every column."`
+	NotNullViaNotValid       bool     `xor:"not-null-route" env:"PISTA_NOT_NULL_VIA_NOT_VALID" help:"Add NOT NULL to existing columns through a NOT NULL constraint added NOT VALID and then validated, so the table scan does not block reads and writes. Requires PostgreSQL 18. The same as -- pista:not-null-via-not-valid on every column."`
 	AssumeValidated          bool     `env:"PISTA_ASSUME_VALIDATED" help:"Treat every table constraint, domain constraint, and foreign key as validated: ignore NOT VALID and never emit VALIDATE CONSTRAINT."`
 	EvaluateLiterals         bool     `env:"PISTA_EVALUATE_LITERALS" help:"Compare a string literal with a cast by value, not by text, in a DEFAULT, a generated column and a CHECK constraint. The literals whose text differs are sent to the server in one query."`
 	NoReadOnly               bool     `env:"PISTA_NO_READ_ONLY" help:"Open the database connection read-write. By default plan uses a read-only connection."`
@@ -107,6 +108,11 @@ func (client *Client) Plan(ctx context.Context, options *PlanOptions) (*PlanResu
 	}
 	defer conn.Close(ctx) //nolint:errcheck
 
+	serverVersion, err := serverMajorVersion(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+
 	result, err := client.diffAll(ctx, conn, &diffAllOptions{
 		FilterOptions:            client.FilterOptions,
 		DropPolicy:               options.DropPolicy,
@@ -115,6 +121,8 @@ func (client *Client) Plan(ctx context.Context, options *PlanOptions) (*PlanResu
 		ForceIndexConcurrently:   options.ForceIndexConcurrently,
 		BulkAlter:                options.BulkAlter,
 		NotNullViaCheck:          options.NotNullViaCheck,
+		NotNullViaNotValid:       options.NotNullViaNotValid,
+		ServerVersion:            serverVersion,
 		AssumeValidated:          options.AssumeValidated,
 		EvaluateLiterals:         options.EvaluateLiterals,
 		StateHash:                options.Out != "",
@@ -249,25 +257,21 @@ func (client *Client) Plan(ctx context.Context, options *PlanOptions) (*PlanResu
 		searchPath := scope.searchPath()
 		scope.SearchPath = &searchPath
 
-		serverVersion, err := serverMajorVersion(ctx, conn)
-		if err != nil {
-			return nil, err
-		}
-
 		if err := writePlanFile(options.Out, &planFile{
-			Version:              planFileVersion,
-			ServerVersion:        serverVersion,
-			Scope:                scope,
-			StateHash:            result.StateHash,
-			Count:                result.Count,
-			PreSQL:               result.PreSQL,
-			ConcurrentlyPreSQL:   result.ConcurrentlyPreSQL,
-			HasConcurrentlyIndex: result.HasConcurrentlyIndex,
-			HasNotNullViaCheck:   result.HasNotNullViaCheck,
-			Stmts:                planStmts,
-			ExecuteStmts:         decided,
-			DisallowedDrops:      result.DisallowedDrops,
-			IgnoredObjects:       result.IgnoredObjects,
+			Version:               planFileVersion,
+			ServerVersion:         serverVersion,
+			Scope:                 scope,
+			StateHash:             result.StateHash,
+			Count:                 result.Count,
+			PreSQL:                result.PreSQL,
+			ConcurrentlyPreSQL:    result.ConcurrentlyPreSQL,
+			HasConcurrentlyIndex:  result.HasConcurrentlyIndex,
+			HasNotNullViaCheck:    result.HasNotNullViaCheck,
+			HasNotNullViaNotValid: result.HasNotNullViaNotValid,
+			Stmts:                 planStmts,
+			ExecuteStmts:          decided,
+			DisallowedDrops:       result.DisallowedDrops,
+			IgnoredObjects:        result.IgnoredObjects,
 		}); err != nil {
 			return nil, err
 		}

@@ -1,0 +1,13 @@
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      -- pista:not-null-via-check
+      -- pista:not-null-via-not-valid
+      email text NOT NULL
+  );
+error: "column public.users.email: -- pista:not-null-via-check and -- pista:not-null-via-not-valid cannot be used together"

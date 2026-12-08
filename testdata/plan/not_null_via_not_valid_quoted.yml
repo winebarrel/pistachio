@@ -1,0 +1,17 @@
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      "Email" text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      -- pista:not-null-via-not-valid
+      "Email" text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+plan: |
+  ALTER TABLE public.users ADD CONSTRAINT "users_Email_not_null" NOT NULL "Email" NOT VALID;
+  ALTER TABLE public.users VALIDATE CONSTRAINT "users_Email_not_null";

@@ -35,6 +35,7 @@ type planTestCase struct {
 	ForceIndexConcurrently   bool            `yaml:"force_index_concurrently,omitempty"`
 	BulkAlter                bool            `yaml:"bulk_alter,omitempty"`
 	NotNullViaCheck          bool            `yaml:"not_null_via_check,omitempty"`
+	NotNullViaNotValid       bool            `yaml:"not_null_via_not_valid,omitempty"`
 	AssumeValidated          bool            `yaml:"assume_validated,omitempty"`
 	EvaluateLiterals         bool            `yaml:"evaluate_literals,omitempty"`
 	Include                  []string        `yaml:"include,omitempty"`
@@ -462,6 +463,7 @@ func TestPlan(t *testing.T) {
 				ForceIndexConcurrently:   tc.ForceIndexConcurrently,
 				BulkAlter:                tc.BulkAlter,
 				NotNullViaCheck:          tc.NotNullViaCheck,
+				NotNullViaNotValid:       tc.NotNullViaNotValid,
 				AssumeValidated:          tc.AssumeValidated,
 				EvaluateLiterals:         tc.EvaluateLiterals,
 				PreSQL:                   tc.PreSQL,

@@ -28,8 +28,12 @@ type diffAllOptions struct {
 	ForceIndexConcurrently   bool
 	BulkAlter                bool
 	NotNullViaCheck          bool
-	AssumeValidated          bool
-	EvaluateLiterals         bool
+	NotNullViaNotValid       bool
+	// ServerVersion is the major version of the server the current side was
+	// read from. Diff reads no server and leaves it 0, which checks nothing.
+	ServerVersion    int
+	AssumeValidated  bool
+	EvaluateLiterals bool
 	// StateHash asks for the hash of the current side the diff read. Only a
 	// run that writes a plan file needs it, so every other run pays nothing
 	// for the extra encoding.
@@ -98,6 +102,10 @@ type diffAllResult struct {
 	// HasNotNullViaCheck is set when the statements add NOT NULL through a
 	// CHECK constraint, which does its work only outside a transaction.
 	HasNotNullViaCheck bool
+	// HasNotNullViaNotValid is set when the statements add NOT NULL through a
+	// NOT NULL constraint added NOT VALID, which does its work only outside a
+	// transaction.
+	HasNotNullViaNotValid bool
 	// CurrentTables is every table the catalog read, before the filters, and
 	// DesiredTables and DesiredDomains the desired side after them. --explain
 	// reads the current side for the tables the statements touch, including a
@@ -385,12 +393,8 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 		setConcurrentlyDirectives(desiredTables, desiredViews, true)
 	}
 
-	if options.NotNullViaCheck {
-		for t := range desiredTables.Values() {
-			for col := range t.Columns.Values() {
-				col.NotNullViaCheck = true
-			}
-		}
+	if err := setNotNullRoute(desiredTables, options); err != nil {
+		return nil, err
 	}
 
 	if options.AssumeValidated {
@@ -568,6 +572,7 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 		ExecuteStmts:          desired.ExecuteStmts,
 		HasConcurrentlyIndex:  tableDiff.HasConcurrently || viewDiff.HasConcurrently,
 		HasNotNullViaCheck:    tableDiff.HasNotNullViaCheck,
+		HasNotNullViaNotValid: tableDiff.HasNotNullViaNotValid,
 		CurrentTables:         currentTables,
 		DesiredTables:         desiredTables,
 		DesiredDomains:        desiredDomains,
@@ -1098,6 +1103,9 @@ func assumeValidatedConstraints(
 			for fk := range t.ForeignKeys.Values() {
 				fk.Validated = true
 			}
+			for col := range t.Columns.Values() {
+				col.NotNullNotValid = false
+			}
 		}
 	}
 	for _, domains := range []*orderedmap.Map[string, *model.Domain]{currentDomains, desiredDomains} {
@@ -1107,6 +1115,38 @@ func assumeValidatedConstraints(
 			}
 		}
 	}
+}
+
+// setNotNullRoute applies --not-null-via-check and --not-null-via-not-valid to
+// every desired column, and refuses a column that would take both routes. The
+// NOT VALID route needs PostgreSQL 18, so on an older server it refuses the
+// flag and the directive.
+func setNotNullRoute(desiredTables *orderedmap.Map[string, *model.Table], options *diffAllOptions) error {
+	const notValidMinVersion = 18
+	oldServer := options.ServerVersion > 0 && options.ServerVersion < notValidMinVersion
+	if options.NotNullViaNotValid && oldServer {
+		return fmt.Errorf("--not-null-via-not-valid requires PostgreSQL %d or later (the server is %d)", notValidMinVersion, options.ServerVersion)
+	}
+	for t := range desiredTables.Values() {
+		for col := range t.Columns.Values() {
+			where := "column " + t.FQTN() + "." + model.Ident(col.Name)
+			switch {
+			case options.NotNullViaCheck && col.NotNullViaNotValid:
+				return fmt.Errorf("%s: -- pista:not-null-via-not-valid cannot be used with --not-null-via-check", where)
+			case options.NotNullViaNotValid && col.NotNullViaCheck:
+				return fmt.Errorf("%s: -- pista:not-null-via-check cannot be used with --not-null-via-not-valid", where)
+			case col.NotNullViaNotValid && oldServer:
+				return fmt.Errorf("%s: -- pista:not-null-via-not-valid requires PostgreSQL %d or later (the server is %d)", where, notValidMinVersion, options.ServerVersion)
+			}
+			if options.NotNullViaCheck {
+				col.NotNullViaCheck = true
+			}
+			if options.NotNullViaNotValid {
+				col.NotNullViaNotValid = true
+			}
+		}
+	}
+	return nil
 }
 
 // orderStatements uses topological sort to determine the correct execution

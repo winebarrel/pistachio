@@ -47,6 +47,9 @@ type TableDiffResult struct {
 	StandaloneStmts map[string]bool
 	// HasNotNullViaCheck is true if a column gets NOT NULL through a CHECK.
 	HasNotNullViaCheck bool
+	// HasNotNullViaNotValid is true if a column gets NOT NULL through a NOT
+	// NULL constraint added NOT VALID.
+	HasNotNullViaNotValid bool
 }
 
 // RetypedColumn is a column that goes out as SET DATA TYPE. Name is
@@ -247,6 +250,9 @@ func DiffTables(current, desired *orderedmap.Map[string, *model.Table], dc DropC
 			if len(tableResult.ViaCheckSetNotNull) > 0 {
 				result.HasNotNullViaCheck = true
 			}
+			if tableResult.ViaNotValidAdded {
+				result.HasNotNullViaNotValid = true
+			}
 			for _, s := range slices.Concat(tableResult.ViaCheckSetNotNull, tableResult.BackfillDropDefault) {
 				if result.StandaloneStmts == nil {
 					result.StandaloneStmts = map[string]bool{}
@@ -428,6 +434,9 @@ type tableDiffResult struct {
 	DisallowedDropStmts   []string
 	HasConcurrently       bool
 	ViaCheckSetNotNull    []string
+	// ViaNotValidAdded is true if -- pista:not-null-via-not-valid adds a
+	// NOT NULL constraint.
+	ViaNotValidAdded bool
 	// BackfillDropDefault lists the DROP DEFAULT statements of
 	// -- pista:backfill, which --bulk-alter must not merge.
 	BackfillDropDefault []string
@@ -509,6 +518,8 @@ func diffTable(current, desired *model.Table, columns *orderedmap.Map[string, *m
 		current = &clone
 	}
 	result.ViaCheckSetNotNull = viaCheckSetNotNull
+	viaNotValidStmts, viaNotValidAdded := notNullViaNotValidSQL(fqtn, current, desired)
+	result.ViaNotValidAdded = viaNotValidAdded
 
 	// Rewrite column references in dependent objects so that subsequent diffs
 	// don't see the renamed column as a definition change. PostgreSQL applies
@@ -540,10 +551,12 @@ func diffTable(current, desired *model.Table, columns *orderedmap.Map[string, *m
 		result.Stmts = append(result.Stmts, checkDrops...)
 		result.Stmts = append(result.Stmts, colStmts...)
 		result.Stmts = append(result.Stmts, viaCheckStmts...)
+		result.Stmts = append(result.Stmts, viaNotValidStmts...)
 	} else {
 		result.Stmts = append(result.Stmts, conDrops...)
 		result.Stmts = append(result.Stmts, colStmts...)
 		result.Stmts = append(result.Stmts, viaCheckStmts...)
+		result.Stmts = append(result.Stmts, viaNotValidStmts...)
 		result.Stmts = append(result.Stmts, checkDrops...)
 	}
 	result.DisallowedDropStmts = append(result.DisallowedDropStmts, colDisallowed...)
@@ -876,8 +889,9 @@ func alterColumnSQL(fqtn string, current, desired *model.Column) []string {
 	// A DROP NOT NULL is not here: dropNotNullSQL renders it, and the caller
 	// runs it after the constraint statements.
 	if !current.NotNull && desired.NotNull && !desIsIdent {
-		// notNullViaCheckSQL writes the statements instead.
-		if !desired.NotNullViaCheck {
+		// notNullViaCheckSQL and notNullViaNotValidSQL write the statements
+		// instead.
+		if !desired.NotNullViaCheck && !desired.NotNullViaNotValid {
 			stmts = append(stmts, "ALTER TABLE "+fqtn+" ALTER COLUMN "+colIdent+" SET NOT NULL;")
 		}
 	} else if current.NotNull && desired.NotNull && !desIsIdent &&
@@ -958,6 +972,56 @@ func notNullViaCheckSQL(fqtn string, current, desired *model.Table) (stmts, setN
 		}
 	}
 	return stmts, setNotNull, names
+}
+
+// notNullViaNotValidSQL returns the statements that add NOT NULL to the
+// columns with -- pista:not-null-via-not-valid. Each column gets a NOT NULL
+// constraint that is added NOT VALID and then validated, which scans the table
+// without blocking reads and writes. It needs PostgreSQL 18, which the caller
+// has checked.
+//
+// The constraint takes the name the desired column gives it, or else the name
+// PostgreSQL gives an unnamed one, so the catalog reads it back the way the
+// desired schema writes it. A run that stopped part way leaves the constraint
+// NOT VALID, and the statements validate it. added reports whether a
+// constraint is added, which only a run outside a transaction does without
+// blocking reads and writes.
+func notNullViaNotValidSQL(fqtn string, current, desired *model.Table) (stmts []string, added bool) {
+	for name, desiredCol := range desired.Columns.All() {
+		if !desiredCol.NotNullViaNotValid || !desiredCol.NotNull || desiredCol.Identity.IsIdentityColumn() {
+			continue
+		}
+		currentName := currentColumnName(current, name, desiredCol)
+		currentCol, ok := current.Columns.GetOk(currentName)
+		if !ok {
+			continue
+		}
+		switch {
+		case !currentCol.NotNull:
+			conName := parser.MakeObjectName(desired.Name, name, "not_null")
+			if desiredCol.NotNullName != nil {
+				conName = *desiredCol.NotNullName
+			}
+			conIdent := model.Ident(conName)
+			stmts = append(stmts,
+				"ALTER TABLE "+fqtn+" ADD CONSTRAINT "+conIdent+" NOT NULL "+model.Ident(name)+" NOT VALID;",
+				"ALTER TABLE "+fqtn+" VALIDATE CONSTRAINT "+conIdent+";",
+			)
+			added = true
+		case currentCol.NotNullNotValid:
+			// The name the constraint has once the column statements have
+			// run: alterColumnSQL renames it only when both sides name it.
+			conName := parser.MakeObjectName(current.Name, currentName, "not_null")
+			if currentCol.NotNullName != nil {
+				conName = *currentCol.NotNullName
+				if desiredCol.NotNullName != nil {
+					conName = *desiredCol.NotNullName
+				}
+			}
+			stmts = append(stmts, "ALTER TABLE "+fqtn+" VALIDATE CONSTRAINT "+model.Ident(conName)+";")
+		}
+	}
+	return stmts, added
 }
 
 // isNotNullCheckOn reports whether con is CHECK (col IS NOT NULL).

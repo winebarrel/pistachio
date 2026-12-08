@@ -1,0 +1,11 @@
+max_pg: 17
+not_null_via_not_valid: true
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL
+  );
+error: "--not-null-via-not-valid requires PostgreSQL 18 or later"

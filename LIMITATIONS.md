@@ -192,7 +192,9 @@ NULL constraints is emitted as `RENAME CONSTRAINT`. Two transitions leave the
 name alone:
 
 - A nullable column that becomes NOT NULL with a desired name gets
-  `SET NOT NULL`, and PostgreSQL gives the constraint its own name.
+  `SET NOT NULL`, and PostgreSQL gives the constraint its own name. With
+  `-- pista:not-null-via-not-valid`, the constraint is added with the desired
+  name.
 - A named NOT NULL that the desired side declares unnamed keeps its name.
 
 Neither transition needs new syntax. A `RENAME CONSTRAINT` after the
