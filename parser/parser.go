@@ -1194,6 +1194,9 @@ func parseColumnDef(cd *pg_query.ColumnDef) (*model.Column, error) {
 				col.Identity = model.ColumnIdentity('d')
 			}
 			if col.Identity.IsIdentityColumn() {
+				// PostgreSQL makes an identity column NOT NULL whether or not
+				// the words are written, and the catalog reports it that way.
+				col.NotNull = true
 				// PostgreSQL takes the sequence type from the column and
 				// rejects an AS option here, so the bounds resolve against the
 				// column type.

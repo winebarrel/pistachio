@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+* An identity column read from a desired file is `NOT NULL` whether or not the file writes the words, as PostgreSQL makes it. `parse` and lint rules saw `not_null` false on such a column, while `dump --json` wrote true. Plans are unchanged.
+
 * A change of a generated column's expression is planned as `ALTER TABLE ... ALTER COLUMN ... SET EXPRESSION AS (...)` on PostgreSQL 17 or later, for a `STORED` and a `VIRTUAL` column. It used to be the `cannot change GENERATED expression` error. `--explain` and `-- pista:refuse-hazard` count it as a rewrite for a `STORED` column. On an older server and on Aurora DSQL it is still an error, and so is a `VIRTUAL` column on a table with a `CHECK` constraint, which PostgreSQL refuses. `diff` reads no server and writes the statement.
 
 * A column reference in a generated expression that names the column's own table, as in `items.qty` or `public.items.qty`, is read without the prefix, as PostgreSQL stores it. Such an expression never compared equal to the catalog, so every plan failed with `cannot change GENERATED expression`.
