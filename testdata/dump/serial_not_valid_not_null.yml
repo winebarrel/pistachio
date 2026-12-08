@@ -20,8 +20,9 @@ dump: |
 
   -- public.items
   CREATE TABLE public.items (
-      id integer DEFAULT nextval('items_id_seq'::regclass) NOT NULL,
+      id integer DEFAULT nextval('items_id_seq'::regclass),
       v integer
   );
+  ALTER TABLE public.items ADD NOT NULL id NOT VALID;
 
   ALTER SEQUENCE public.items_id_seq OWNED BY public.items.id;
