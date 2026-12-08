@@ -1,0 +1,36 @@
+# WITHOUT OVERLAPS in a primary key and a unique constraint, and PERIOD in a
+# foreign key, are dumped as written, and the dump plans clean.
+min_pg: 18
+init: |
+  CREATE EXTENSION IF NOT EXISTS btree_gist;
+  CREATE TABLE public.rooms (
+      id integer NOT NULL,
+      valid_at daterange NOT NULL,
+      CONSTRAINT rooms_pkey PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)
+  );
+  CREATE TABLE public.bookings (
+      id integer NOT NULL,
+      room_id integer,
+      valid_at daterange,
+      CONSTRAINT bookings_pkey PRIMARY KEY (id),
+      CONSTRAINT bookings_room_id_valid_at_key UNIQUE (room_id, valid_at WITHOUT OVERLAPS),
+      CONSTRAINT bookings_room_id_fkey FOREIGN KEY (room_id, PERIOD valid_at) REFERENCES public.rooms (id, PERIOD valid_at)
+  );
+dump: |
+  -- public.bookings
+  CREATE TABLE public.bookings (
+      id integer NOT NULL,
+      room_id integer,
+      valid_at daterange,
+      CONSTRAINT bookings_pkey PRIMARY KEY (id),
+      CONSTRAINT bookings_room_id_valid_at_key UNIQUE (room_id, valid_at WITHOUT OVERLAPS)
+  );
+
+  ALTER TABLE ONLY public.bookings ADD CONSTRAINT bookings_room_id_fkey FOREIGN KEY (room_id, PERIOD valid_at) REFERENCES rooms(id, PERIOD valid_at);
+
+  -- public.rooms
+  CREATE TABLE public.rooms (
+      id integer NOT NULL,
+      valid_at daterange NOT NULL,
+      CONSTRAINT rooms_pkey PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)
+  );

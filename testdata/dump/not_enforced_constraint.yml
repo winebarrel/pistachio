@@ -1,0 +1,35 @@
+# A CHECK and a foreign key written NOT ENFORCED as table constraints are
+# dumped with NOT ENFORCED, and the dump plans clean.
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.posts (
+      id integer NOT NULL,
+      user_id integer,
+      editor_id integer,
+      CONSTRAINT posts_pkey PRIMARY KEY (id),
+      CONSTRAINT posts_id_check CHECK (id > 0) NOT ENFORCED,
+      CONSTRAINT posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users (id) NOT ENFORCED,
+      CONSTRAINT posts_editor_id_fkey FOREIGN KEY (editor_id) REFERENCES public.users (id) DEFERRABLE INITIALLY DEFERRED NOT ENFORCED
+  );
+dump: |
+  -- public.posts
+  CREATE TABLE public.posts (
+      id integer NOT NULL,
+      user_id integer,
+      editor_id integer,
+      CONSTRAINT posts_pkey PRIMARY KEY (id)
+  );
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_id_check CHECK (id > 0) NOT ENFORCED NOT VALID;
+
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_editor_id_fkey FOREIGN KEY (editor_id) REFERENCES users(id) DEFERRABLE INITIALLY DEFERRED NOT ENFORCED NOT VALID;
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) NOT ENFORCED NOT VALID;
+
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );

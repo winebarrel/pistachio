@@ -1,0 +1,56 @@
+# A primary key and a unique constraint that take WITHOUT OVERLAPS are
+# dropped and added again, a foreign key with PERIOD is added, and the
+# re-plan is clean.
+min_pg: 18
+init: |
+  CREATE EXTENSION IF NOT EXISTS btree_gist;
+  CREATE TABLE public.rooms (
+      id integer NOT NULL,
+      valid_at daterange NOT NULL,
+      CONSTRAINT rooms_pkey PRIMARY KEY (id, valid_at)
+  );
+  CREATE TABLE public.bookings (
+      id integer NOT NULL,
+      room_id integer,
+      valid_at daterange,
+      CONSTRAINT bookings_pkey PRIMARY KEY (id),
+      CONSTRAINT bookings_room_id_valid_at_key UNIQUE (room_id, valid_at)
+  );
+desired: |
+  CREATE TABLE public.rooms (
+      id integer NOT NULL,
+      valid_at daterange NOT NULL,
+      CONSTRAINT rooms_pkey PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)
+  );
+  CREATE TABLE public.bookings (
+      id integer NOT NULL,
+      room_id integer,
+      valid_at daterange,
+      CONSTRAINT bookings_pkey PRIMARY KEY (id),
+      CONSTRAINT bookings_room_id_valid_at_key UNIQUE (room_id, valid_at WITHOUT OVERLAPS),
+      CONSTRAINT bookings_room_id_fkey FOREIGN KEY (room_id, PERIOD valid_at) REFERENCES public.rooms (id, PERIOD valid_at)
+  );
+applied_sql: |
+  ALTER TABLE public.bookings DROP CONSTRAINT bookings_room_id_valid_at_key;
+  ALTER TABLE public.bookings ADD CONSTRAINT bookings_room_id_valid_at_key UNIQUE (room_id, valid_at WITHOUT OVERLAPS);
+  ALTER TABLE public.rooms DROP CONSTRAINT rooms_pkey;
+  ALTER TABLE public.rooms ADD CONSTRAINT rooms_pkey PRIMARY KEY (id, valid_at WITHOUT OVERLAPS);
+  ALTER TABLE ONLY public.bookings ADD CONSTRAINT bookings_room_id_fkey FOREIGN KEY (room_id, PERIOD valid_at) REFERENCES public.rooms (id, PERIOD valid_at);
+applied: |
+  -- public.bookings
+  CREATE TABLE public.bookings (
+      id integer NOT NULL,
+      room_id integer,
+      valid_at daterange,
+      CONSTRAINT bookings_pkey PRIMARY KEY (id),
+      CONSTRAINT bookings_room_id_valid_at_key UNIQUE (room_id, valid_at WITHOUT OVERLAPS)
+  );
+
+  ALTER TABLE ONLY public.bookings ADD CONSTRAINT bookings_room_id_fkey FOREIGN KEY (room_id, PERIOD valid_at) REFERENCES rooms(id, PERIOD valid_at);
+
+  -- public.rooms
+  CREATE TABLE public.rooms (
+      id integer NOT NULL,
+      valid_at daterange NOT NULL,
+      CONSTRAINT rooms_pkey PRIMARY KEY (id, valid_at WITHOUT OVERLAPS)
+  );
