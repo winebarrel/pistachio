@@ -1,0 +1,20 @@
+# PostgreSQL refuses SET EXPRESSION on a virtual column of a table that has a
+# CHECK constraint, whichever columns the CHECK reads.
+min_pg: 18
+init: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer,
+      doubled integer GENERATED ALWAYS AS (price * 2) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id),
+      CONSTRAINT products_id_check CHECK (id > 0)
+  );
+desired: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer,
+      doubled integer GENERATED ALWAYS AS (price * 3) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id),
+      CONSTRAINT products_id_check CHECK (id > 0)
+  );
+error: 'column public.products.doubled: PostgreSQL cannot change the expression of a virtual generated column on a table with a CHECK constraint'

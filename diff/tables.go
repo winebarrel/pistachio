@@ -39,10 +39,14 @@ type TableDiffResult struct {
 	PartitionedIndexStmts []string
 	// RetypedColumns lists the columns of existing tables that go out as SET
 	// DATA TYPE.
-	RetypedColumns      []RetypedColumn
-	DropStmts           []string // DROP TABLE (separate from Stmts for ordering)
-	DisallowedDropStmts []string // DROP TABLE / DROP COLUMN / DROP CONSTRAINT (incl. FK) / DROP INDEX suppressed by DropChecker, with "-- skipped: " prefix
-	HasConcurrently     bool     // true if any index operation uses CONCURRENTLY
+	RetypedColumns []RetypedColumn
+	// ExpressionChangedColumns lists the columns, as <table>.<column>, whose
+	// generated expression goes out as SET EXPRESSION, which needs
+	// PostgreSQL 17.
+	ExpressionChangedColumns []string
+	DropStmts                []string // DROP TABLE (separate from Stmts for ordering)
+	DisallowedDropStmts      []string // DROP TABLE / DROP COLUMN / DROP CONSTRAINT (incl. FK) / DROP INDEX suppressed by DropChecker, with "-- skipped: " prefix
+	HasConcurrently          bool     // true if any index operation uses CONCURRENTLY
 	// StandaloneStmts are the statements --bulk-alter must not merge.
 	StandaloneStmts map[string]bool
 	// HasNotNullViaCheck is true if a column gets NOT NULL through a CHECK.
@@ -84,6 +88,57 @@ func retypedColumns(fqtn, currentFQTN string, current, desired *model.Table, ori
 		}
 	}
 	return cols
+}
+
+// generatedExprChanged reports whether both sides are the same kind of
+// generated column with different expressions. It uses exprChanged (strict
+// equalSelectExpr) rather than equalDefault: equalDefault has DEFAULT-specific
+// semantics (symmetric top-level cast strip, `'0'::bigint` == `'0'::integer`)
+// that would hide a real top-level cast change or a cast-target-type change
+// on a GENERATED expression. equalSelectExpr keeps the asymmetric strip from
+// #201 / #203 but no DEFAULT-style softening.
+func generatedExprChanged(current, desired *model.Column) bool {
+	return current.Generated.IsGeneratedColumn() && current.Generated == desired.Generated &&
+		exprChanged(current.Default, desired.Default)
+}
+
+// expressionChangedColumns lists the table's columns, as <table>.<column> in
+// the desired schema, whose generated expression goes out as SET EXPRESSION.
+// It reads the current columns after the renames, as diffColumns does, so a
+// rename alone is not a change. A partition declares no columns of its own.
+//
+// PostgreSQL refuses SET EXPRESSION on a virtual column of a table that has
+// a CHECK constraint, whichever columns the CHECK reads, so that is an error.
+func expressionChangedColumns(fqtn string, current, desired *model.Table) ([]string, error) {
+	if desired.IsPartitionChild() {
+		return nil, nil
+	}
+	_, currentCols, err := detectColumnRenames(fqtn, current.Columns, desired.Columns)
+	if err != nil {
+		// diffColumns reports it.
+		return nil, nil
+	}
+	if columnRenames := collectColumnRenames(desired.Columns); len(columnRenames) > 0 {
+		currentCols = rewriteColumnRefsInGenerated(currentCols, columnRenames)
+	}
+	hasCheck := false
+	for con := range current.Constraints.Values() {
+		if con.Type.IsCheckConstraint() {
+			hasCheck = true
+			break
+		}
+	}
+	var cols []string
+	for name, desiredCol := range desired.Columns.All() {
+		if currentCol, ok := currentCols.GetOk(name); ok && generatedExprChanged(currentCol, desiredCol) {
+			col := fqtn + "." + model.Ident(name)
+			if desiredCol.Generated == 'v' && hasCheck {
+				return nil, fmt.Errorf("column %s: PostgreSQL cannot change the expression of a virtual generated column on a table with a CHECK constraint", col)
+			}
+			cols = append(cols, col)
+		}
+	}
+	return cols, nil
 }
 
 // tableRetyped reports whether a column of the table goes out as SET DATA
@@ -225,6 +280,11 @@ func DiffTables(current, desired *orderedmap.Map[string, *model.Table], dc DropC
 				}
 			}
 			result.RetypedColumns = append(result.RetypedColumns, retypedColumns(k, currentKey, currentTable, desiredTable, original)...)
+			exprCols, err := expressionChangedColumns(k, currentTable, desiredTable)
+			if err != nil {
+				return nil, err
+			}
+			result.ExpressionChangedColumns = append(result.ExpressionChangedColumns, exprCols...)
 			// The table's name in the database: a rename has already given
 			// currentTable the desired one.
 			dbName := currentTable.Name
@@ -666,7 +726,7 @@ func diffColumns(fqtn string, current, desired *orderedmap.Map[string, *model.Co
 	// A generated expression on the same table names the renamed column, and
 	// PostgreSQL carries it through RENAME COLUMN. Rewrite it on the current
 	// side so the comparison below does not read the rename as an expression
-	// change, which it cannot express as an ALTER.
+	// change.
 	if columnRenames := collectColumnRenames(desired); len(columnRenames) > 0 {
 		current = rewriteColumnRefsInGenerated(current, columnRenames)
 	}
@@ -691,25 +751,8 @@ func diffColumns(fqtn string, current, desired *orderedmap.Map[string, *model.Co
 		if currentCol, ok := current.GetOk(name); ok {
 			// A change between STORED and VIRTUAL is a toggle as well:
 			// PostgreSQL cannot do it in place either.
-			cur := currentCol.Generated.IsGeneratedColumn()
 			if currentCol.Generated != desiredCol.Generated {
 				return nil, nil, nil, nil, fmt.Errorf("column %s.%s: cannot toggle GENERATED; DROP COLUMN + ADD COLUMN is required",
-					fqtn, model.Ident(name))
-			}
-			if cur && exprChanged(currentCol.Default, desiredCol.Default) {
-				// Both sides are GENERATED but the expression differs.
-				// PostgreSQL has no `ALTER COLUMN ... SET GENERATED AS (expr)`;
-				// the only way to change the expression is DROP COLUMN +
-				// ADD COLUMN, which loses the column's data. Surface the
-				// change as an error so the user explicitly drops/re-adds.
-				// Use exprChanged (strict equalSelectExpr) rather than
-				// equalDefault: equalDefault has DEFAULT-specific semantics
-				// (symmetric top-level cast strip, `'0'::bigint` ==
-				// `'0'::integer`) that would silently hide a real top-level
-				// cast change or a cast-target-type change on a GENERATED
-				// expression. equalSelectExpr keeps the asymmetric strip
-				// from #201 / #203 but no DEFAULT-style softening.
-				return nil, nil, nil, nil, fmt.Errorf("column %s.%s: cannot change GENERATED expression; DROP COLUMN + ADD COLUMN is required",
 					fqtn, model.Ident(name))
 			}
 			stmts = append(stmts, alterColumnSQL(fqtn, currentCol, desiredCol)...)
@@ -826,6 +869,14 @@ func alterColumnSQL(fqtn string, current, desired *model.Column) []string {
 			sql += " USING " + *desired.RetypeUsing
 		}
 		stmts = append(stmts, sql+";")
+	}
+
+	// A generated expression changes after the type, so the new values are
+	// computed into the new type, and before SET NOT NULL, which checks them.
+	// PostgreSQL 17 changes it in place. The caller refuses an older server,
+	// which has no way but DROP COLUMN + ADD COLUMN.
+	if generatedExprChanged(current, desired) {
+		stmts = append(stmts, "ALTER TABLE "+fqtn+" ALTER COLUMN "+colIdent+" SET EXPRESSION AS ("+*desired.Default+");")
 	}
 
 	curIsIdent := current.Identity.IsIdentityColumn()

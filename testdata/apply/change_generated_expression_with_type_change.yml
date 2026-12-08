@@ -1,0 +1,29 @@
+# The new expression is computed into the new type, so the type changes
+# first.
+min_pg: 17
+init: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      a integer,
+      s integer GENERATED ALWAYS AS (a * 2) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );
+  INSERT INTO public.items (id, a) VALUES (1, 1);
+desired: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      a integer,
+      s bigint GENERATED ALWAYS AS (a::bigint * 10000000000) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );
+applied_sql: |
+  ALTER TABLE public.items ALTER COLUMN s SET DATA TYPE bigint;
+  ALTER TABLE public.items ALTER COLUMN s SET EXPRESSION AS (a::bigint * 10000000000);
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      a integer,
+      s bigint GENERATED ALWAYS AS (((a)::bigint * '10000000000'::bigint)) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );

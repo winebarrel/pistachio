@@ -1,3 +1,5 @@
+# SET EXPRESSION came in PostgreSQL 17.
+max_pg: 16
 init: |
   CREATE TABLE public.products (
       id integer NOT NULL,
@@ -14,4 +16,4 @@ desired: |
       total numeric(10,2) GENERATED ALWAYS AS (price * quantity * 2) STORED,
       CONSTRAINT products_pkey PRIMARY KEY (id)
   );
-error: 'cannot change GENERATED expression'
+error: 'column public.products.total: changing a GENERATED expression requires PostgreSQL 17 or later (the server is'

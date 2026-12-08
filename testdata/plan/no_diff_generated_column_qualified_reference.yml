@@ -1,0 +1,19 @@
+# PostgreSQL stores a generated expression without the prefix that names the
+# column's own table, so the desired side drops it too.
+init: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      qty integer,
+      price integer,
+      total integer GENERATED ALWAYS AS (items.qty * public.items.price) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      qty integer,
+      price integer,
+      total integer GENERATED ALWAYS AS (items.qty * public.items.price) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );
+plan: ""

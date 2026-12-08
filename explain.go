@@ -600,6 +600,14 @@ func (ex *explainer) classifyAlterTableCmd(key string, t *model.Table, recurse b
 		}
 		return self(touchScan, blockAll)
 
+	case pg_query.AlterTableType_AT_SetExpression:
+		// A stored column is computed again for every row. A virtual one
+		// stores nothing.
+		if col := ex.currentColumn(key, t, cmd.GetName()); col == nil || col.Generated != 's' {
+			return explainEffect{}
+		}
+		return self(touchRewrite, blockAll)
+
 	case pg_query.AlterTableType_AT_SetLogged, pg_query.AlterTableType_AT_SetUnLogged:
 		return self(touchRewrite, blockAll)
 
