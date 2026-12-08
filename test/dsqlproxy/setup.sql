@@ -98,12 +98,13 @@ BEGIN
 END $$;
 
 -- The catalog values DSQL reports differently from PostgreSQL. A primary key
--- holds every other column of its table as INCLUDE.
+-- holds every other column of its table as INCLUDE, in place of any INCLUDE
+-- the statement wrote.
 CREATE OR REPLACE FUNCTION dsql_proxy.pg_get_constraintdef(oid, boolean DEFAULT false) RETURNS text
 LANGUAGE sql STABLE AS $$
     SELECT CASE
         WHEN c.contype = 'p' AND inc.cols IS NOT NULL
-        THEN pg_catalog.pg_get_constraintdef($1, $2) || ' INCLUDE (' || inc.cols || ')'
+        THEN regexp_replace(pg_catalog.pg_get_constraintdef($1, $2), ' INCLUDE \([^)]*\)', '') || ' INCLUDE (' || inc.cols || ')'
         ELSE pg_catalog.pg_get_constraintdef($1, $2)
     END
     FROM pg_catalog.pg_constraint c
