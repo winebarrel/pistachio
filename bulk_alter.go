@@ -65,11 +65,10 @@ func mergeAlterTable(stmts []string, shouldMerge func(fqtn string) bool, standal
 // non-mergeable actions like RENAME/VALIDATE/ENABLE-RLS, or non-ALTER-TABLE
 // statements) returns ok=false.
 func parseMergeableAlterTable(stmt string) (fqtn, action string, ok bool) {
-	const prefix = "ALTER TABLE "
-	if !strings.HasPrefix(stmt, prefix) {
+	rest, ok := strings.CutPrefix(stmt, "ALTER TABLE ")
+	if !ok {
 		return "", "", false
 	}
-	rest := stmt[len(prefix):]
 	// Reject ALTER TABLE ONLY ... and ALTER TABLE IF EXISTS ...; both reserve
 	// non-action semantics that we don't want to silently combine.
 	if strings.HasPrefix(rest, "ONLY ") || strings.HasPrefix(rest, "IF EXISTS ") {
@@ -80,15 +79,14 @@ func parseMergeableAlterTable(stmt string) (fqtn, action string, ok bool) {
 	if fqtn == "" {
 		return "", "", false
 	}
-	rest = rest[len(fqtn):]
-	if !strings.HasPrefix(rest, " ") {
+	rest, ok = strings.CutPrefix(rest[len(fqtn):], " ")
+	if !ok {
 		return "", "", false
 	}
-	rest = rest[1:]
-	if !strings.HasSuffix(rest, ";") {
+	action, ok = strings.CutSuffix(rest, ";")
+	if !ok {
 		return "", "", false
 	}
-	action = rest[:len(rest)-1]
 
 	if !isMergeableAction(action) {
 		return "", "", false

@@ -695,11 +695,9 @@ func renamedTablesAndIndexes(current, desired *orderedmap.Map[string, *model.Tab
 	indexes = map[string]string{}
 	for k, t := range desired.All() {
 		currentTable := k
-		if t.RenameFrom != nil {
-			if current.Has(*t.RenameFrom) {
-				tables[k] = *t.RenameFrom
-				currentTable = *t.RenameFrom
-			}
+		if t.RenameFrom != nil && current.Has(*t.RenameFrom) {
+			tables[k] = *t.RenameFrom
+			currentTable = *t.RenameFrom
 		}
 		ct, ok := current.GetOk(currentTable)
 		if !ok {
@@ -935,10 +933,8 @@ type columnRef struct {
 // fqtn.column is, following a table or column rename in the desired schema.
 func currentColumn(currentTables, desiredTables *orderedmap.Map[string, *model.Table], fqtn, column string) *model.Column {
 	if dt, ok := desiredTables.GetOk(fqtn); ok {
-		if dt.RenameFrom != nil {
-			if currentTables.Has(*dt.RenameFrom) {
-				fqtn = *dt.RenameFrom
-			}
+		if dt.RenameFrom != nil && currentTables.Has(*dt.RenameFrom) {
+			fqtn = *dt.RenameFrom
 		}
 		if dc, ok := dt.Columns.GetOk(column); ok && dc.RenameFrom != nil {
 			column = *dc.RenameFrom

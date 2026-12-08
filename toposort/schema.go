@@ -232,8 +232,7 @@ func resolveTypeDep(typeName, defaultSchema, self string, defined map[string]boo
 	}
 
 	// Array types: strip trailing []
-	base := strings.TrimSuffix(typeName, "[]")
-	if base != typeName {
+	if base, ok := strings.CutSuffix(typeName, "[]"); ok {
 		return resolveTypeDep(base, defaultSchema, self, defined)
 	}
 

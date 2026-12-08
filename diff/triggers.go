@@ -27,8 +27,8 @@ func diffTriggers(
 	dc DropChecker,
 ) (stmts []string, disallowed []string, err error) {
 	dc = normalizeDropChecker(dc)
-	current = triggerMap(current)
-	desired = triggerMap(desired)
+	current = orEmpty(current)
+	desired = orEmpty(desired)
 
 	// Detect renames first so the steps below see the renamed trigger under
 	// its new name in the adjusted current map.
@@ -209,15 +209,6 @@ func detectTriggerRenames(
 	}
 
 	return adjusted, renamedFrom, nil
-}
-
-// triggerMap returns m, or an empty map when the caller built its model
-// without one.
-func triggerMap(m *orderedmap.Map[string, *model.Trigger]) *orderedmap.Map[string, *model.Trigger] {
-	if m == nil {
-		return orderedmap.New[string, *model.Trigger]()
-	}
-	return m
 }
 
 func dropTriggerSQL(fqtn, name string) string {

@@ -156,10 +156,8 @@ func tableRetyped(fqtn string, current, desired *model.Table) bool {
 // currentColumnName returns the name the desired column has on the current
 // table: the rename source when the current table has it, otherwise name.
 func currentColumnName(current *model.Table, name string, desiredCol *model.Column) string {
-	if desiredCol.RenameFrom != nil {
-		if current.Columns.Has(*desiredCol.RenameFrom) {
-			return *desiredCol.RenameFrom
-		}
+	if desiredCol.RenameFrom != nil && current.Columns.Has(*desiredCol.RenameFrom) {
+		return *desiredCol.RenameFrom
 	}
 	return name
 }
@@ -274,10 +272,8 @@ func DiffTables(current, desired *orderedmap.Map[string, *model.Table], dc DropC
 				persistence = append(persistence, pc)
 			}
 			currentKey := k
-			if desiredTable.RenameFrom != nil {
-				if original.Has(*desiredTable.RenameFrom) {
-					currentKey = *desiredTable.RenameFrom
-				}
+			if desiredTable.RenameFrom != nil && original.Has(*desiredTable.RenameFrom) {
+				currentKey = *desiredTable.RenameFrom
 			}
 			result.RetypedColumns = append(result.RetypedColumns, retypedColumns(k, currentKey, currentTable, desiredTable, original)...)
 			exprCols, err := expressionChangedColumns(k, currentTable, desiredTable)
@@ -1578,7 +1574,7 @@ func isTextLengthCast(tn *pg_query.TypeName) bool {
 // isStrippedTextCast reports whether normalizeCheckExpr strips a cast to the
 // TypeName: a text-like type without a length.
 func isStrippedTextCast(tn *pg_query.TypeName) bool {
-	return isTextLikeTypeName(tn) && !isTextLengthCast(tn)
+	return isTextLikeTypeName(tn) && len(tn.Typmods) == 0
 }
 
 // isTextTypeName reports whether the TypeName is a bare text, the way the
@@ -1607,7 +1603,7 @@ func isUntypedConst(node *pg_query.Node) bool {
 // is the asymmetric rule from #201; but coercion is narrowed to the
 // genuinely numeric built-ins.)
 func isNumericTypeName(tn *pg_query.TypeName) bool {
-	if tn == nil || len(tn.Names) == 0 {
+	if tn == nil {
 		return false
 	}
 	var name string

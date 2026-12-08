@@ -506,7 +506,7 @@ func DiffViews(current, desired *orderedmap.Map[string, *model.View], dc DropChe
 			// replaces the options as a whole, so only these branches need an
 			// ALTER.
 			if desiredView.Materialized {
-				idxResult, err := diffIndexes(viewIndexes(currentView), viewIndexes(desiredView), nil, nil, false, dc)
+				idxResult, err := diffIndexes(orEmpty(currentView.Indexes), orEmpty(desiredView.Indexes), nil, nil, false, dc)
 				if err != nil {
 					return nil, err
 				}
@@ -597,10 +597,8 @@ func viewColumnCommentStmts(fqvn string, current, desired *orderedmap.Map[string
 	}
 	if current != nil {
 		for col := range current.Keys() {
-			if desired != nil {
-				if desired.Has(col) {
-					continue
-				}
+			if desired != nil && desired.Has(col) {
+				continue
 			}
 			stmts = append(stmts, commentOnSQL("COLUMN "+fqvn+"."+model.Ident(col), nil))
 		}
@@ -623,14 +621,6 @@ func viewTriggerStmts(v *model.View) []string {
 		}
 	}
 	return stmts
-}
-
-// viewIndexes returns the indexes of a view, or an empty map when it has none.
-func viewIndexes(v *model.View) *orderedmap.Map[string, *model.Index] {
-	if v.Indexes == nil {
-		return orderedmap.New[string, *model.Index]()
-	}
-	return v.Indexes
 }
 
 // createMatViewIndexes adds the CREATE INDEX and comment of every index on a

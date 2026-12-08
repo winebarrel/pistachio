@@ -620,9 +620,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 				qualified := qualifyRenameFrom(renameFrom, defaultSchema)
 				table.RenameFrom = &qualified
 			}
-			if bulkAlterDirectives[rawStmt.StmtLocation] {
-				table.BulkAlter = true
-			}
+			table.BulkAlter = bulkAlterDirectives[rawStmt.StmtLocation]
 			table.RefuseHazard = refuseHazardDirectives[rawStmt.StmtLocation]
 
 			// Extract column/constraint-level directives from raw SQL
@@ -1077,7 +1075,7 @@ func parseCreateStmt(cs *pg_query.CreateStmt, defaultSchema string) (*model.Tabl
 // collation, which the catalog never reports, so writing it explicitly does
 // not read as a change.
 func collationFromClause(cc *pg_query.CollateClause) *string {
-	if cc == nil || len(cc.Collname) == 0 {
+	if cc == nil {
 		return nil
 	}
 
@@ -1493,10 +1491,8 @@ func figureColname(node *pg_query.Node) (string, int) {
 		if name, strength := figureColname(n.TypeCast.Arg); strength > 1 {
 			return name, strength
 		}
-		if n.TypeCast.TypeName != nil {
-			if name := lastNodeName(n.TypeCast.TypeName.Names); name != "" {
-				return name, 1
-			}
+		if name := lastNodeName(n.TypeCast.GetTypeName().GetNames()); name != "" {
+			return name, 1
 		}
 	case *pg_query.Node_CollateClause:
 		return figureColname(n.CollateClause.Arg)
@@ -1886,9 +1882,11 @@ func parseTableConstraint(con *pg_query.Constraint, tableName string) (*model.Co
 			// the constraint after the index.
 			con.Conname = con.Indexname
 		} else {
-			cols := constraintNameParts(con)
+			var cols []string
 			if con.Contype == pg_query.ConstrType_CONSTR_CHECK {
 				cols = checkExprCols(con.RawExpr)
+			} else {
+				cols = constraintNameParts(con)
 			}
 			con.Conname = autoNameConstraint(tableName, cols, con.Contype)
 		}
@@ -2869,11 +2867,7 @@ func findIndex(tables *orderedmap.Map[string, *model.Table], views *orderedmap.M
 }
 
 func parseCommentOnType(cs *pg_query.CommentStmt, defaultSchema string, enums *orderedmap.Map[string, *model.Enum], compositeTypes *orderedmap.Map[string, *model.CompositeType]) {
-	tn := cs.Object.GetTypeName()
-	if tn == nil {
-		return
-	}
-	names := stringVals(tn.Names)
+	names := stringVals(cs.Object.GetTypeName().GetNames())
 	if len(names) == 0 {
 		return
 	}
