@@ -6,9 +6,7 @@
 
 * Parse desired files with the PostgreSQL 18 grammar (pg_query_go v18). Syntax added in PostgreSQL 18, such as `NOT ENFORCED` and `WITHOUT OVERLAPS`, no longer fails the parse, but whether it plans clean is not verified.
 
-* A `NOT NULL` table constraint and a `VIRTUAL` generated column are errors in a desired file.
-
-* `NOT NULL NO INHERIT` on a column is an error in a desired file. The `NO INHERIT` used to be dropped, so the plan created a NOT NULL that children inherit.
+* A `NOT NULL` table constraint, `NOT NULL NO INHERIT` on a column and a `VIRTUAL` generated column are errors in a desired file.
 
 * `dump` writes a `VIRTUAL` generated column on PostgreSQL 18 as `GENERATED ALWAYS AS (expr) VIRTUAL`. It used to write the expression as the column's `DEFAULT`.
 
