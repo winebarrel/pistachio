@@ -23,12 +23,9 @@ files from an existing database.
     [open an issue](https://github.com/winebarrel/pistachio/issues).
 
 !!! note
-    Since 1.91.0, pistachio parses the SQL files with pg_query_go v18, which
-    uses the PostgreSQL 18 grammar. Earlier versions used pg_query_go v6 and
-    the PostgreSQL 17 grammar. Some forms added in PostgreSQL 18 are errors in
-    a desired file; [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md) lists what
-    pistachio does with each. This should not change how pistachio reads files
-    written for earlier versions. If you find a problem, please
+    Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar
+    (pg_query_go v18). See [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md).
+    If you find a problem, please
     [open an issue](https://github.com/winebarrel/pistachio/issues).
 
 !!! tip
