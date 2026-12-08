@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.92.0] - 2026-12-09
 
 * An identity column read from a desired file is `NOT NULL` whether or not the file writes the words, as PostgreSQL makes it. `parse` and lint rules saw `not_null` false on such a column, while `dump --json` wrote true. Plans are unchanged.
 
@@ -995,7 +995,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.91.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.0...HEAD
+[1.92.0]: https://github.com/winebarrel/pistachio/compare/v1.91.0...v1.92.0
 [1.91.0]: https://github.com/winebarrel/pistachio/compare/v1.90.3...v1.91.0
 [1.90.3]: https://github.com/winebarrel/pistachio/compare/v1.90.2...v1.90.3
 [1.90.2]: https://github.com/winebarrel/pistachio/compare/v1.90.1...v1.90.2
