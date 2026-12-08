@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* With `--engine dsql`, a primary key's `INCLUDE` in the desired schema is ignored, as Aurora DSQL ignores it and gives a primary key every other column. A desired primary key that wrote `INCLUDE`, even the one the catalog reports, made every plan after the apply fail with `DSQL does not support ADD CONSTRAINT ... PRIMARY KEY`. A new table is created without it.
+
 ## [1.92.0] - 2026-12-09
 
 * An identity column read from a desired file is `NOT NULL` whether or not the file writes the words, as PostgreSQL makes it. `parse` and lint rules saw `not_null` false on such a column, while `dump --json` wrote true. Plans are unchanged.

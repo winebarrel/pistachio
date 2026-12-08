@@ -325,6 +325,34 @@ func TestDSQL_IgnoreAsync(t *testing.T) {
 	require.ErrorContains(t, err, "syntax error")
 }
 
+// DSQL gives a primary key every other column as INCLUDE, whatever the
+// statement wrote, so --engine dsql ignores a primary key's INCLUDE on the
+// desired side as on the current one. The current side is what DSQL reports.
+func TestDSQL_PrimaryKeyInclude(t *testing.T) {
+	const current = `CREATE TABLE public.t (
+    id bigint NOT NULL,
+    a integer,
+    b integer,
+    CONSTRAINT t_pkey PRIMARY KEY (id) INCLUDE (a, b)
+);
+`
+	client := localDSQLClient(t, current)
+	for _, include := range []string{"", " INCLUDE (a, b)", " INCLUDE (a)"} {
+		requireNoDSQLDrift(t, client, strings.Replace(current, " INCLUDE (a, b)", include, 1))
+	}
+
+	// A new table is created without it.
+	result, err := dsqlPlan(t, client, current+`CREATE TABLE public.u (
+    id bigint NOT NULL,
+    a integer,
+    CONSTRAINT u_pkey PRIMARY KEY (id) INCLUDE (a)
+);
+`)
+	require.NoError(t, err)
+	assert.Contains(t, result.SQL, "CONSTRAINT u_pkey PRIMARY KEY (id)\n")
+	assert.NotContains(t, result.SQL, "INCLUDE")
+}
+
 // The -- pista:refuse-hazard directive is refused like --refuse-hazard.
 func TestDSQL_RefuseHazardDirective(t *testing.T) {
 	client := localDSQLClient(t, "")

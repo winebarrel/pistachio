@@ -405,6 +405,7 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 	// normalize.
 	if client.Engine.isDSQL() {
 		dsql.NormalizeCurrent(filteredTables)
+		dsql.NormalizeDesired(desiredTables)
 	}
 
 	// This runs after the state hash, which must depend on the database only.
