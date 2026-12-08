@@ -22,6 +22,12 @@ files from an existing database.
     pistachio works with PostgreSQL. If you find a problem, please
     [open an issue](https://github.com/winebarrel/pistachio/issues).
 
+!!! note
+    Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar
+    (pg_query_go v18). See [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md).
+    If you find a problem, please
+    [open an issue](https://github.com/winebarrel/pistachio/issues).
+
 !!! tip
     The [playground](https://pistachio-demo.winebarrel.workers.dev) runs
     `pista diff` on two schemas that you edit in the page. There is nothing to
