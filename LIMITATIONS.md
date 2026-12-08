@@ -1111,10 +1111,11 @@ managed.
 
 Origin: review of USING INDEX on a new table, 2026-10-03.
 
-## A NOT NULL that only a partition declares is not managed
+## A NOT NULL that only a partition or an INHERITS child declares is not managed
 
-A partition child declares no columns in the model. Its columns come from the
-parent. So a NOT NULL that a partition has and its parent does not is outside
+The model does not hold the columns a child table inherits. A partition
+declares no columns, and an INHERITS child only the ones it adds. So a NOT NULL
+that a child has on an inherited column, and its parent does not, is outside
 the model:
 
 ```sql
@@ -1122,26 +1123,37 @@ CREATE TABLE public.p (id integer NOT NULL, a integer) PARTITION BY RANGE (id);
 CREATE TABLE public.c PARTITION OF public.p (a NOT NULL) FOR VALUES FROM (0) TO (10);
 ```
 
+```sql
+CREATE TABLE public.p (id integer, a integer);
+CREATE TABLE public.c () INHERITS (public.p);
+ALTER TABLE public.c ALTER COLUMN a SET NOT NULL;
+```
+
 The catalog does not read it, and `pista dump` does not write it. A database
-restored from the dump loses the NOT NULL on the partition, without an error.
-The plan does not see a difference in either direction: the column form
-`PARTITION OF p (a NOT NULL)` in a desired file is ignored. The table
-constraint form of PostgreSQL 18, `PARTITION OF p (CONSTRAINT n NOT NULL a)`
-or `ALTER TABLE c ADD CONSTRAINT n NOT NULL a` on a partition, is an error,
-since the partition has no column to fold it into:
+restored from the dump loses the NOT NULL on the child, without an error. The
+plan does not see a difference in either direction: the column form
+`PARTITION OF p (a NOT NULL)` in a desired file is ignored. On an INHERITS
+child, the column form `CREATE TABLE c (a integer NOT NULL) INHERITS (p)`
+redeclares the column, which is planned as `ADD COLUMN` and fails at apply.
+See
+[Redeclaring a column on an existing INHERITS child cannot be planned](#redeclaring-a-column-on-an-existing-inherits-child-cannot-be-planned).
+The table constraint form of PostgreSQL 18, as in `(CONSTRAINT n NOT NULL a)`
+on a child or `ALTER TABLE c ADD CONSTRAINT n NOT NULL a`, is an error, since
+the child has no column to fold it into:
 
 ```
 pista: error: column "a" of relation "c" does not exist
 ```
 
-Closing this means a place in the model for the NOT NULL constraints a
-partition holds on its own, read by the catalog, written by `dump`, compared by
-the diff and read by the parser.
+Closing this means a place in the model for the NOT NULL constraints a child
+holds on an inherited column, read by the catalog, written by `dump`, compared
+by the diff and read by the parser.
 
-Workaround: put the NOT NULL on the parent, or add it to the partition outside
+Workaround: put the NOT NULL on the parent, or add it to the child outside
 pistachio.
 
-Origin: review of the PostgreSQL 18 syntax, 2026-12-09.
+Origin: review of the PostgreSQL 18 syntax, 2026-12-09. The same holds on
+PostgreSQL 17.
 
 ## PostgreSQL 18 syntax
 
@@ -1157,8 +1169,9 @@ plan the wrong DDL, so the parser rejects them.
 
 - `a int NOT NULL NO INHERIT` is an error. Before the rejection, the clause
   was dropped, and the plan created a NOT NULL that children inherit.
-- A NOT NULL table constraint on a partition is an error. See
-  [A NOT NULL that only a partition declares is not managed](#a-not-null-that-only-a-partition-declares-is-not-managed).
+- A NOT NULL table constraint on an inherited column of a partition or an
+  INHERITS child is an error. See
+  [A NOT NULL that only a partition or an INHERITS child declares is not managed](#a-not-null-that-only-a-partition-or-an-inherits-child-declares-is-not-managed).
 
 ### Read from the catalog without the attribute
 
