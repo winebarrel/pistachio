@@ -51,26 +51,6 @@ child. Carrying the rename there needs the parent's map.
 Origin: [#123](https://github.com/winebarrel/pistachio/pull/123) for the column
 half, a NOTE in `diff/rename.go:detectTableRenames` for the table half.
 
-## Perpetual failure on a qualified reference in a generated expression
-
-PostgreSQL accepts a table- or schema-qualified column reference in a generated
-expression, such as `total integer GENERATED ALWAYS AS (items.qty * 2) STORED`.
-It stores the expression stripped: `pg_get_expr` reads back `(qty * 2)`. The
-desired side keeps what the file wrote, so the two never compare equal. A
-generated expression cannot be altered in place. Therefore the run fails with
-`cannot change GENERATED expression` on every plan rather than merely drifting.
-Nothing changes in the schema for it to report.
-
-`stripQualifications` does this for a view body. Reaching the same result here
-needs the table's own name at the point where the expression is normalized.
-`equalSelectExpr` is not given that name.
-
-The column-reference validator does not read a qualified name either. So a
-stale qualified name produces the diff error above rather than a message that
-names the column.
-
-Workaround: write the reference unqualified. That is what `pista dump` emits.
-
 ## Silent drift on the partition shape
 
 `Table.PartitionOf`, `Table.PartitionBound` and `Table.PartitionDef` are read

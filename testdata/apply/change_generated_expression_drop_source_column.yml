@@ -1,0 +1,29 @@
+# The old expression reads the column the change drops, so the expression is
+# set before the drop.
+min_pg: 17
+init: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      a integer,
+      b integer,
+      total integer GENERATED ALWAYS AS (a * 2) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      b integer,
+      total integer GENERATED ALWAYS AS (b * 2) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );
+applied_sql: |
+  ALTER TABLE public.items ALTER COLUMN total SET EXPRESSION AS (b * 2);
+  ALTER TABLE public.items DROP COLUMN a;
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      b integer,
+      total integer GENERATED ALWAYS AS ((b * 2)) STORED,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );

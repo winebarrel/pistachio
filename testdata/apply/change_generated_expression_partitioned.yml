@@ -1,0 +1,29 @@
+# SET EXPRESSION on the partitioned table reaches its partitions.
+min_pg: 17
+init: |
+  CREATE TABLE public.events (
+      id integer NOT NULL,
+      a integer,
+      s integer GENERATED ALWAYS AS (a * 2) STORED
+  ) PARTITION BY RANGE (id);
+  CREATE TABLE public.events_1 PARTITION OF public.events FOR VALUES FROM (0) TO (10);
+desired: |
+  CREATE TABLE public.events (
+      id integer NOT NULL,
+      a integer,
+      s integer GENERATED ALWAYS AS (a * 3) STORED
+  ) PARTITION BY RANGE (id);
+  CREATE TABLE public.events_1 PARTITION OF public.events FOR VALUES FROM (0) TO (10);
+applied_sql: |
+  ALTER TABLE public.events ALTER COLUMN s SET EXPRESSION AS (a * 3);
+applied: |
+  -- public.events
+  CREATE TABLE public.events (
+      id integer NOT NULL,
+      a integer,
+      s integer GENERATED ALWAYS AS ((a * 3)) STORED
+  )
+  PARTITION BY RANGE (id);
+
+  -- public.events_1
+  CREATE TABLE public.events_1 PARTITION OF public.events FOR VALUES FROM (0) TO (10);

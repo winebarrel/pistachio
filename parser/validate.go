@@ -226,8 +226,8 @@ func collectColumnRefsInFKDef(def string) []string {
 // it does carry are checked the same way rather than rejected outright.
 //
 // Only unqualified names are read, as they are for an index or a constraint.
-// A generated expression may write one qualified, which the diff cannot
-// compare at all; LIMITATIONS.md records that.
+// The parser has already dropped the prefix that names the column's own table
+// from a generated expression.
 //
 // The answer is kept per expression, since most tables repeat the same few
 // defaults and each one is a parse through cgo. Callers must not modify the

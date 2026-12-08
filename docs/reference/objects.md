@@ -189,7 +189,7 @@ pistachio matches columns by name. It does not compare their order. A new column
 | `NOT NULL` | `SET NOT NULL` or `DROP NOT NULL`. See also [`-- pista:not-null-via-check`](directives.md#-pistanot-null-via-check) and [`-- pista:not-null-via-not-valid`](directives.md#-pistanot-null-via-not-valid). |
 | Identity | `ADD GENERATED ... AS IDENTITY`, `DROP IDENTITY`, or `SET GENERATED` with the sequence options that changed |
 | Storage or compression | `SET STORAGE` or `SET COMPRESSION` |
-| Generated expression | The change is an error. See below. |
+| Generated expression | `ALTER TABLE ... ALTER COLUMN ... SET EXPRESSION AS (...)`. Requires PostgreSQL 17. See below. |
 
 A type or collation change is the first statement for the column. PostgreSQL refuses it while one of these depends on the column:
 
@@ -226,10 +226,20 @@ An identity column's sequence options, the `( ... )` after `AS IDENTITY`, are ma
 
 A column that changes from `serial` to identity gets a new sequence from `ADD IDENTITY`. pistachio drops the old sequence unless the desired schema declares it. It does the same for a `serial` column given another default. The drop requires `--allow-drop sequence`.
 
-A column cannot become generated or plain in place, a generated column cannot change between `STORED` and `VIRTUAL` in place, and a generated column's expression cannot change in place. Either is an error at plan time:
+A generated column's expression changes in place with `SET EXPRESSION`. For a `STORED` column, PostgreSQL rewrites the table. For a `VIRTUAL` column, it does not. The statement reaches the table's partitions and inheritance children. On a server older than PostgreSQL 17, and on Aurora DSQL, the change is an error at plan time:
 
 ```
-pista: error: column public.t.total: cannot change GENERATED expression; DROP COLUMN + ADD COLUMN is required
+pista: error: column public.t.total: changing a GENERATED expression requires PostgreSQL 17 or later (the server is 16)
+```
+
+`pista diff` reads no server, so it writes `SET EXPRESSION` without the check.
+
+A column reference that names the column's own table, as in `items.qty` or `public.items.qty`, is read without the prefix, as PostgreSQL stores it.
+
+A column cannot become generated or plain in place, and a generated column cannot change between `STORED` and `VIRTUAL` in place. Either is an error at plan time:
+
+```
+pista: error: column public.t.total: cannot toggle GENERATED; DROP COLUMN + ADD COLUMN is required
 ```
 
 A column that names no `STORAGE` or `COMPRESSION` asks for the default. So a column that the database has at `EXTERNAL` is planned back to its type's own strategy. Neither statement rewrites the table.

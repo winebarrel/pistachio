@@ -1,0 +1,17 @@
+# Diff reads no server, so it does not check the version SET EXPRESSION needs.
+current: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer,
+      total integer GENERATED ALWAYS AS (price * 2) STORED,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer,
+      total integer GENERATED ALWAYS AS (price * 3) STORED,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+diff: |
+  ALTER TABLE public.products ALTER COLUMN total SET EXPRESSION AS (price * 3);

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+* A change of a generated column's expression is planned as `ALTER TABLE ... ALTER COLUMN ... SET EXPRESSION AS (...)` on PostgreSQL 17 or later, for a `STORED` and a `VIRTUAL` column. It used to be the `cannot change GENERATED expression` error. `--explain` and `-- pista:refuse-hazard` count it as a rewrite for a `STORED` column. On an older server and on Aurora DSQL it is still an error. `diff` reads no server and writes the statement.
+
+* A column reference in a generated expression that names the column's own table, as in `items.qty` or `public.items.qty`, is read without the prefix, as PostgreSQL stores it. Such an expression never compared equal to the catalog, so every plan failed with `cannot change GENERATED expression`.
+
 * `dump` writes a serial column whose `NOT NULL` was dropped as an integer column with a `nextval()` default and its own sequence. It used to write `serial`, which is `NOT NULL`, so the dump planned `SET NOT NULL`. On PostgreSQL 18, a column whose `NOT NULL` is `NOT VALID` is written the same way.
 
 * A `NOT NULL` table constraint written `NOT VALID` (PostgreSQL 18), as in `ALTER TABLE ... ADD [CONSTRAINT name] NOT NULL column NOT VALID`, is read from a desired file, and `dump` writes a `NOT VALID` `NOT NULL` that way. It used to be an error, and `dump` wrote the `NOT NULL` validated. As for a `CHECK`, a `NOT NULL` without `NOT VALID` is a validated one: a `NOT VALID` one is validated by the plan whether or not the column has `-- pista:not-null-via-not-valid`, and a validated one the desired file writes `NOT VALID` is dropped and added back. A desired file that an earlier `dump` wrote holds a `NOT VALID` `NOT NULL` as a plain `NOT NULL`, so the next plan validates it, which fails while a row holds NULL. It is an error on an older server.

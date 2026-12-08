@@ -1,0 +1,29 @@
+min_pg: 17
+init: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS (price * quantity) STORED,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+  INSERT INTO public.products (id, price, quantity) VALUES (1, 10, 3);
+desired: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS (price * quantity * 2) STORED,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+applied_sql: |
+  ALTER TABLE public.products ALTER COLUMN total SET EXPRESSION AS (price * quantity * 2);
+applied: |
+  -- public.products
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer NOT NULL,
+      quantity integer NOT NULL,
+      total integer GENERATED ALWAYS AS (((price * quantity) * 2)) STORED,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );

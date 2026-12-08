@@ -758,8 +758,8 @@ func TestDiffColumns_generatedToggle(t *testing.T) {
 }
 
 func TestDiffColumns_generatedExpressionChange(t *testing.T) {
-	// Both sides STORED GENERATED but the expression text differs -> error,
-	// because PostgreSQL has no in-place `ALTER COLUMN ... SET GENERATED`.
+	// Both sides STORED GENERATED but the expression text differs: SET
+	// EXPRESSION changes it in place.
 	current := orderedmap.New[string, *model.Column]()
 	current.Set("total", &model.Column{
 		Name:      "total",
@@ -774,16 +774,16 @@ func TestDiffColumns_generatedExpressionChange(t *testing.T) {
 		Generated: 's',
 		Default:   new("price * quantity * 2"),
 	})
-	_, _, _, _, err := diffColumns("public.products", current, desired, allowAllDrops{})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "cannot change GENERATED expression")
+	stmts, _, _, _, err := diffColumns("public.products", current, desired, allowAllDrops{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ALTER TABLE public.products ALTER COLUMN total SET EXPRESSION AS (price * quantity * 2);"}, stmts)
 }
 
 func TestDiffColumns_generatedExpressionTopLevelCastAdded(t *testing.T) {
 	// Adding a top-level cast on the desired side must NOT slip through;
 	// the strict equalSelectExpr (no DEFAULT-style symmetric top-level
-	// strip) reports the change and diffColumns errors. Regression for
-	// the Copilot review on PR #207.
+	// strip) reports the change. Regression for the Copilot review on
+	// PR #207.
 	current := orderedmap.New[string, *model.Column]()
 	current.Set("total", &model.Column{
 		Name:      "total",
@@ -798,9 +798,9 @@ func TestDiffColumns_generatedExpressionTopLevelCastAdded(t *testing.T) {
 		Generated: 's',
 		Default:   new("(price * quantity)::numeric(10,2)"),
 	})
-	_, _, _, _, err := diffColumns("public.products", current, desired, allowAllDrops{})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "cannot change GENERATED expression")
+	stmts, _, _, _, err := diffColumns("public.products", current, desired, allowAllDrops{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ALTER TABLE public.products ALTER COLUMN total SET EXPRESSION AS ((price * quantity)::numeric(10,2));"}, stmts)
 }
 
 func TestDiffColumns_generatedExpressionEqualCastAsymmetric(t *testing.T) {

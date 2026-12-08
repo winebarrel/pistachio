@@ -467,6 +467,11 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 	if err != nil {
 		return nil, fmt.Errorf("failed to diff tables: %w", err)
 	}
+	const setExpressionMinVersion = 17
+	if cols := tableDiff.ExpressionChangedColumns; len(cols) > 0 && options.ServerVersion > 0 && options.ServerVersion < setExpressionMinVersion {
+		return nil, fmt.Errorf("column %s: changing a GENERATED expression requires PostgreSQL %d or later (the server is %d)",
+			cols[0], setExpressionMinVersion, options.ServerVersion)
+	}
 	// Read before --bulk-alter merges the statements. A check or a not-null
 	// constraint has nothing depending on it, so its drop is left out.
 	tableRenames, indexRenames := renamedTablesAndIndexes(diffTables, desiredTables)

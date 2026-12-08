@@ -1,0 +1,14 @@
+# The prefix that names the column's own table is dropped, as PostgreSQL does.
+input: |
+  CREATE TABLE items (
+      qty integer,
+      price integer,
+      total integer GENERATED ALWAYS AS (items.qty * public.items.price) STORED
+  );
+expected: |
+  -- public.items
+  CREATE TABLE public.items (
+      qty integer,
+      price integer,
+      total integer GENERATED ALWAYS AS (qty * price) STORED
+  );

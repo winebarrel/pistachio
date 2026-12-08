@@ -1016,6 +1016,7 @@ func parseCreateStmt(cs *pg_query.CreateStmt, defaultSchema string) (*model.Tabl
 		switch {
 		case elt.GetColumnDef() != nil:
 			cd := elt.GetColumnDef()
+			stripOwnTableInGenerated(cd, table.Schema, table.Name)
 			col, err := parseColumnDef(cd)
 			if err != nil {
 				return nil, err
@@ -1228,6 +1229,36 @@ func parseColumnDef(cd *pg_query.ColumnDef) (*model.Column, error) {
 	}
 
 	return col, nil
+}
+
+// stripOwnTableInGenerated drops the prefix that names the column's own table,
+// as in table.col or schema.table.col, from the column references of a
+// generated expression. PostgreSQL stores the expression without it, so the
+// desired side would otherwise never compare equal to the catalog.
+func stripOwnTableInGenerated(cd *pg_query.ColumnDef, schema, table string) {
+	for _, n := range cd.Constraints {
+		con := n.GetConstraint()
+		if con == nil || con.Contype != pg_query.ConstrType_CONSTR_GENERATED || con.RawExpr == nil {
+			continue
+		}
+		pgast.Walk(con.RawExpr, pgast.WalkOptions{SkipSubqueries: true}, func(_ pgast.Ctx, n *pg_query.Node) *pg_query.Node {
+			cr := n.GetColumnRef()
+			if cr == nil || cr.Fields[len(cr.Fields)-1].GetString_() == nil {
+				return n
+			}
+			switch len(cr.Fields) {
+			case 2:
+				if cr.Fields[0].GetString_().GetSval() == table {
+					cr.Fields = cr.Fields[1:]
+				}
+			case 3:
+				if cr.Fields[0].GetString_().GetSval() == schema && cr.Fields[1].GetString_().GetSval() == table {
+					cr.Fields = cr.Fields[2:]
+				}
+			}
+			return n
+		})
+	}
 }
 
 // normalizeStorageKeyword lowercases a STORAGE strategy or a COMPRESSION
