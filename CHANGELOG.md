@@ -10,6 +10,8 @@
 
 * `dump` writes a `VIRTUAL` generated column on PostgreSQL 18 as `GENERATED ALWAYS AS (expr) VIRTUAL`. It used to write the expression as the column's `DEFAULT`.
 
+* On PostgreSQL 18, a `VIRTUAL` generated column dropped together with a column it reads is dropped first, as a `STORED` one is. The source column used to be dropped first, which PostgreSQL refuses. A desired file that writes such a column as a plain column is the `cannot toggle GENERATED` error, as for a `STORED` column. It used to plan `DROP DEFAULT` on it, which PostgreSQL refuses.
+
 ## [1.90.3] - 2026-11-24
 
 * `CREATE TABLE ... OF type_name` is an error in a desired file. The table used to be read with no columns, so it was created empty, or every column of an existing table was planned to be dropped.
