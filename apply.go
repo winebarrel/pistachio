@@ -37,7 +37,7 @@ type ApplyOptions struct {
 // apply and apply-from, which takes its statements from a plan file, share it.
 type ExecOptions struct {
 	WithTx bool `xor:"tx-mode,tx-choice,tx-retry,not-null-via-check-tx,not-null-via-not-valid-tx" env:"PISTA_WITH_TX" help:"Execute pre-SQL and schema changes in a transaction."`
-	TryTx  bool `xor:"tx-choice,tx-retry" env:"PISTA_TRY_TX" help:"Execute pre-SQL and schema changes in a transaction when possible. A diff containing CONCURRENTLY index DDL or NOT NULL added through a CHECK constraint runs without a transaction instead of failing."`
+	TryTx  bool `xor:"tx-choice,tx-retry" env:"PISTA_TRY_TX" help:"Execute pre-SQL and schema changes in a transaction when possible. A diff containing CONCURRENTLY index DDL or NOT NULL added through a CHECK or NOT VALID constraint runs without a transaction instead of failing."`
 	Timing bool `env:"PISTA_TIMING" help:"Write each statement's elapsed time after it as a comment. Measured on the client, so it covers the round trip and any lock wait."`
 	// Exclusive and ExclusiveWait guard the database rather than one apply, so
 	// apply-from takes them too: a plan file executed beside another apply

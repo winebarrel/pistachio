@@ -135,7 +135,7 @@ The [general options](index.md#general-options) apply as well.
 :   Run the pre-SQL and the statements in one transaction. This option is refused when the plan contains a `CONCURRENTLY` index statement, because such a statement cannot run in a transaction. It is also refused when the plan adds `NOT NULL` through a `CHECK` constraint. A `CONCURRENTLY` opt-in on an index that does not change does not block this option. This option cannot be used with `--try-tx` or `--lock-retries`. The environment variable is `PISTA_WITH_TX`.
 
 `--try-tx`
-:   This option is like `--with-tx`. But when the plan contains a `CONCURRENTLY` index statement or adds `NOT NULL` through a `CHECK` constraint, the plan runs without a transaction instead of being refused. This option cannot be used with `--lock-retries`. The environment variable is `PISTA_TRY_TX`.
+:   This option is like `--with-tx`. But when the plan contains a `CONCURRENTLY` index statement or adds `NOT NULL` through a `CHECK` constraint or a `NOT VALID` constraint, the plan runs without a transaction instead of being refused. This option cannot be used with `--lock-retries`. The environment variable is `PISTA_TRY_TX`.
 
 `--timing`
 :   Write the elapsed time of each statement after it, as a comment. The time is measured on the client, so it includes the round trip and any wait for a lock. The environment variable is `PISTA_TIMING`.
