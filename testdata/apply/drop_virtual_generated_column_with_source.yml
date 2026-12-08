@@ -1,0 +1,26 @@
+# A virtual generated column is dropped before the column it reads, as a
+# stored one is. PostgreSQL refuses to drop the source column first.
+min_pg: 18
+drop_policy:
+  allow_drop: [column]
+init: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      price integer,
+      doubled integer GENERATED ALWAYS AS (price * 2) VIRTUAL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+desired: |
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );
+applied_sql: |
+  ALTER TABLE public.products DROP COLUMN doubled;
+  ALTER TABLE public.products DROP COLUMN price;
+applied: |
+  -- public.products
+  CREATE TABLE public.products (
+      id integer NOT NULL,
+      CONSTRAINT products_pkey PRIMARY KEY (id)
+  );

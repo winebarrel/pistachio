@@ -664,14 +664,15 @@ func diffColumns(fqtn string, current, desired *orderedmap.Map[string, *model.Co
 	var seqStmts []string
 	for name, desiredCol := range desired.All() {
 		if currentCol, ok := current.GetOk(name); ok {
-			cur := currentCol.Generated.IsStoredGeneratedColumn()
-			des := desiredCol.Generated.IsStoredGeneratedColumn()
-			if cur != des {
+			// A change between STORED and VIRTUAL is a toggle as well:
+			// PostgreSQL cannot do it in place either.
+			cur := currentCol.Generated.IsGeneratedColumn()
+			if currentCol.Generated != desiredCol.Generated {
 				return nil, nil, nil, nil, fmt.Errorf("column %s.%s: cannot toggle GENERATED; DROP COLUMN + ADD COLUMN is required",
 					fqtn, model.Ident(name))
 			}
 			if cur && exprChanged(currentCol.Default, desiredCol.Default) {
-				// Both sides are STORED GENERATED but the expression differs.
+				// Both sides are GENERATED but the expression differs.
 				// PostgreSQL has no `ALTER COLUMN ... SET GENERATED AS (expr)`;
 				// the only way to change the expression is DROP COLUMN +
 				// ADD COLUMN, which loses the column's data. Surface the
@@ -713,7 +714,7 @@ func diffColumns(fqtn string, current, desired *orderedmap.Map[string, *model.Co
 			if desired.Has(name) {
 				continue
 			}
-			if col.Generated.IsStoredGeneratedColumn() != pass {
+			if col.Generated.IsGeneratedColumn() != pass {
 				continue
 			}
 			drop := "ALTER TABLE " + fqtn + " DROP COLUMN " + model.Ident(name) + ";"
@@ -851,7 +852,7 @@ func alterColumnSQL(fqtn string, current, desired *model.Column) []string {
 	// skipped when either side is generated. Skip also when desired is
 	// identity: we explicitly DROP DEFAULT above as part of the ADD
 	// IDENTITY transition.
-	if !current.Generated.IsStoredGeneratedColumn() && !desired.Generated.IsStoredGeneratedColumn() && !desIsIdent {
+	if !current.Generated.IsGeneratedColumn() && !desired.Generated.IsGeneratedColumn() && !desIsIdent {
 		// A serial column's nextval() comes with the type, so a desired side
 		// that writes no default leaves it alone. One that writes a default is
 		// compared with it. This applies to any column that takes its default
