@@ -11,7 +11,7 @@ pistachio is a declarative schema management tool for PostgreSQL with a Terrafor
 > Since 1.81.0, pistachio supports Amazon Aurora DSQL with `--engine dsql`. See the [Aurora DSQL guide](https://winebarrel.github.io/pistachio/guides/aurora-dsql/). This should not change how pistachio works with PostgreSQL.
 
 > [!NOTE]
-> Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar (pg_query_go v18). See [PostgreSQL 18 syntax](https://winebarrel.github.io/pistachio/about/limitations/#postgresql-18-syntax).
+> Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar (pg_query_go v18). See [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md).
 
 > [!TIP]
 > The [playground](https://pistachio-demo.winebarrel.workers.dev) runs `pista diff` on two schemas that you edit in the page. There is nothing to install.
