@@ -55,7 +55,8 @@ func (b ColumnGenerated) IsStoredGeneratedColumn() bool {
 }
 
 // KindSQL returns the clause that names the kind of a generated column, with
-// a leading space.
+// a leading space. It is only for a generated column: any other kind reads as
+// VIRTUAL.
 func (b ColumnGenerated) KindSQL() string {
 	if b.IsStoredGeneratedColumn() {
 		return " STORED"
