@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.92.1] - 2026-12-09
 
 * With `--engine dsql`, a primary key's `INCLUDE` in the desired schema is ignored, as Aurora DSQL ignores it and gives a primary key every other column. A desired primary key that wrote `INCLUDE`, even the one the catalog reports, made every plan after the apply fail with `DSQL does not support ADD CONSTRAINT ... PRIMARY KEY`. A new table is created without it.
 
@@ -999,7 +999,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.1...HEAD
+[1.92.1]: https://github.com/winebarrel/pistachio/compare/v1.92.0...v1.92.1
 [1.92.0]: https://github.com/winebarrel/pistachio/compare/v1.91.0...v1.92.0
 [1.91.0]: https://github.com/winebarrel/pistachio/compare/v1.90.3...v1.91.0
 [1.90.3]: https://github.com/winebarrel/pistachio/compare/v1.90.2...v1.90.3
