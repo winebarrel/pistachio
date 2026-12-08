@@ -1,0 +1,18 @@
+# A desired NOT NULL without NOT VALID is a validated one, as for a CHECK, so a
+# NOT VALID one is validated with or without a directive.
+min_pg: 18
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  ALTER TABLE public.users ADD CONSTRAINT users_email_not_null NOT NULL email NOT VALID;
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+plan: |
+  ALTER TABLE public.users VALIDATE CONSTRAINT users_email_not_null;

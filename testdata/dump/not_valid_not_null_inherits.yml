@@ -1,0 +1,26 @@
+# The child inherits the parent's NOT VALID NOT NULL, so only the parent
+# writes it, and without ONLY, which PostgreSQL refuses on a table with
+# children.
+min_pg: 18
+init: |
+  CREATE TABLE public.shapes (
+      id integer NOT NULL,
+      name text
+  );
+  CREATE TABLE public.boxes (
+      w integer NOT NULL
+  ) INHERITS (public.shapes);
+  ALTER TABLE public.shapes ADD NOT NULL name NOT VALID;
+dump: |
+  -- public.boxes
+  CREATE TABLE public.boxes (
+      w integer NOT NULL
+  )
+  INHERITS (public.shapes);
+
+  -- public.shapes
+  CREATE TABLE public.shapes (
+      id integer NOT NULL,
+      name text
+  );
+  ALTER TABLE public.shapes ADD NOT NULL name NOT VALID;
