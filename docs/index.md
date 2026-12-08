@@ -23,7 +23,7 @@ files from an existing database.
 
 !!! note
     Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar
-    (pg_query_go v18). See [PostgreSQL 18 syntax](about/limitations.md#postgresql-18-syntax).
+    (pg_query_go v18). See [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md).
 
 !!! tip
     The [playground](https://pistachio-demo.winebarrel.workers.dev) runs

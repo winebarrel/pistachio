@@ -183,8 +183,8 @@ Neither transition needs new syntax. A `RENAME CONSTRAINT` after the
 PG18's NOT NULL table constraint, as in
 `ALTER TABLE ... ADD CONSTRAINT name NOT NULL col`, is read as the NOT NULL on
 the column, so it plans as one.
-[PostgreSQL 18 syntax](#postgresql-18-syntax) lists the other PostgreSQL 18
-syntax and what pistachio does with each form.
+[PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md) lists
+the other PostgreSQL 18 syntax and what pistachio does with each form.
 
 A second limitation: the catalog treats a NOT NULL name as no name only when
 it equals the name PostgreSQL gives an unnamed one, `<table>_<column>_not_null`,
@@ -1154,67 +1154,3 @@ pistachio.
 
 Origin: review of the PostgreSQL 18 syntax, 2026-12-09. The same holds on
 PostgreSQL 17.
-
-## PostgreSQL 18 syntax
-
-pg_query_go v18 parses SQL with the PostgreSQL 18 grammar. pg_query_go v6
-used the PostgreSQL 17 grammar, so a desired file that used syntax added in
-PostgreSQL 18 failed to parse. That syntax now parses. This section records
-what pistachio does with each form.
-
-### Rejected
-
-The model has no place for these forms. Reading them as something else would
-plan the wrong DDL, so the parser rejects them.
-
-- `a int NOT NULL NO INHERIT` is an error. Before the rejection, the clause
-  was dropped, and the plan created a NOT NULL that children inherit.
-- A NOT NULL table constraint on an inherited column of a partition or an
-  INHERITS child is an error. See
-  [A NOT NULL that only a partition or an INHERITS child declares is not managed](#a-not-null-that-only-a-partition-or-an-inherits-child-declares-is-not-managed).
-
-### Read from the catalog without the attribute
-
-PostgreSQL 18 keeps a NOT NULL constraint in `pg_constraint`, where it can be
-`NO INHERIT`. The model has no place for it, so the catalog reads it as a
-plain NOT NULL, and `pista dump` writes it without the attribute. A desired
-column that is NOT NULL plans clean against it, and it is restored from the
-dump as one that children inherit.
-
-### Supported
-
-These forms are read: a constraint keeps the form in its definition, a
-generated column keeps its kind, and a NOT NULL table constraint becomes the
-NOT NULL on its column. Fixtures check against PostgreSQL 18 that
-`pista dump` writes them back in a form that plans clean, and that adding
-them to an existing table applies with a clean re-plan.
-
-- `NOT ENFORCED` and `ENFORCED` on a CHECK or foreign key constraint, written
-  on a column or as a table constraint. A change between the two drops the
-  constraint and adds it again.
-- `WITHOUT OVERLAPS` in a primary key or unique constraint.
-- `PERIOD` in a foreign key.
-- `[CONSTRAINT name] NOT NULL column` as a table constraint, in `CREATE TABLE`
-  or in `ALTER TABLE ... ADD`. It is read as the NOT NULL on the column,
-  which is where the model keeps it, and `pista dump` writes it there. Two
-  different names for one column are an error, as in PostgreSQL. `NO INHERIT`
-  on it is an error, since the model has no place for it.
-- `NOT VALID` on a NOT NULL table constraint. The column's NOT NULL is
-  unvalidated, and `pista dump` writes it after the table as
-  `ALTER TABLE ... ADD [CONSTRAINT name] NOT NULL column NOT VALID`. A NOT
-  NULL without `NOT VALID` is a validated one, as for a CHECK, so the plan
-  validates a NOT VALID one, and drops and adds back a validated one the
-  desired file writes NOT VALID. `-- pista:not-null-via-not-valid` and
-  `--not-null-via-not-valid` add NOT NULL to an existing column through
-  such a constraint and then validate it.
-- `GENERATED ALWAYS AS (expr) VIRTUAL`, and `GENERATED ALWAYS AS (expr)` with
-  no kind, which PostgreSQL 18 makes virtual. A change between stored and
-  virtual is an error, since PostgreSQL cannot make it in place. A change of
-  the expression goes out as `ALTER COLUMN ... SET EXPRESSION`, as for a
-  stored column, and does not rewrite the table.
-
-`ALTER TABLE ... ALTER CONSTRAINT ... [NOT] ENFORCED` is warned about and
-ignored, like other statements pistachio does not read.
-
-Origin: the move to pg_query_go v18 in 1.91.0.
-
