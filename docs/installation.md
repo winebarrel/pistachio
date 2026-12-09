@@ -54,6 +54,9 @@ gh attestation verify pistachio_<version>_<os>_<arch>.tar.gz --repo winebarrel/p
 gh attestation verify oci://ghcr.io/winebarrel/pistachio:<tag> --repo winebarrel/pistachio
 ```
 
+The name of a musl archive ends in `_musl`, as in
+`pistachio_<version>_linux_<arch>_musl.tar.gz`.
+
 The `pista` binary inside each archive is attested too, so an installed
 binary can be verified directly:
 
