@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* The Linux binaries need glibc 2.34 or later again, as before 1.91.0. Since 1.91.0 they needed glibc 2.38 and did not start on RHEL 9, Amazon Linux 2023 or Debian 12. Statically linked musl binaries are released as `pistachio_<version>_linux_<arch>_musl.tar.gz`, and the `.apk` packages hold them.
+
 ## [1.92.1] - 2026-12-09
 
 * With `--engine dsql`, a primary key's `INCLUDE` in the desired schema is ignored, as Aurora DSQL ignores it and gives a primary key every other column. A desired primary key that wrote `INCLUDE`, even the one the catalog reports, made every plan after the apply fail with `DSQL does not support ADD CONSTRAINT ... PRIMARY KEY`. A new table is created without it.

@@ -26,6 +26,10 @@ Download the latest binary from [Releases](https://github.com/winebarrel/pistach
 | Linux   | amd64, arm64 |
 | Windows | amd64        |
 
+The Linux binaries need glibc 2.34 or later. The archives whose names end in
+`_musl` hold statically linked binaries that need no libc. The `.deb` and
+`.rpm` packages hold the glibc binaries, and the `.apk` packages the musl ones.
+
 ## Docker
 
 Each release is also published as a container image:

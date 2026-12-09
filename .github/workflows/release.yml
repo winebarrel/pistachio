@@ -104,11 +104,26 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # .goreleaser.yml builds the Linux binaries with zig cc to link them
+      # against an older glibc. The image has no zig, so mount it at /opt/zig.
+      # Update the version and the checksum together, from
+      # https://ziglang.org/download/index.json.
+      - name: Download Zig
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/zig.tar.xz" \
+            "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
+        env:
+          ZIG_VERSION: 0.17.1
+          ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
       - name: Run GoReleaser
         run: |
           docker run -q \
             --rm \
             -e CGO_ENABLED=1 \
+            -v "$RUNNER_TEMP/zig:/opt/zig:ro" \
             -e GITHUB_TOKEN \
             -e RELEASE_PR \
             -e RELEASE_PRS \
