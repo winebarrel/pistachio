@@ -48,12 +48,15 @@ var sameLineComment = regexp.MustCompile(`^[ \t]*--[^\n]*`)
 // comments, a sequence with its OWNED BY, and so on. Each statement keeps the
 // text it was written with, comments and directives included. A statement
 // that belongs to no object is an error.
-func SplitObjects(sources []Source, defaultSchema string) ([]*ObjectSQL, error) {
+//
+// An unqualified name is given no schema: without a database, the schema it
+// resolves to is not known. Its Schema is empty.
+func SplitObjects(sources []Source) ([]*ObjectSQL, error) {
 	var stmts []*splitStmt
 	indexes := map[splitKey]splitKey{}
 
 	for _, source := range sources {
-		ss, err := splitSource(source, defaultSchema, indexes)
+		ss, err := splitSource(source, indexes)
 		if err != nil {
 			return nil, err
 		}
@@ -87,7 +90,7 @@ func SplitObjects(sources []Source, defaultSchema string) ([]*ObjectSQL, error) 
 	return objs, nil
 }
 
-func splitSource(source Source, defaultSchema string, indexes map[splitKey]splitKey) ([]*splitStmt, error) {
+func splitSource(source Source, indexes map[splitKey]splitKey) ([]*splitStmt, error) {
 	sql := source.SQL
 	if end := unterminatedEnd(sql); end >= 0 {
 		return nil, annotateError(&locatedError{msg: "statement must end with a semicolon", offset: end}, sql, []fileSpan{{path: source.Name}})
@@ -114,7 +117,7 @@ func splitSource(source Source, defaultSchema string, indexes map[splitKey]split
 			}
 		}
 
-		key, ok := splitTarget(raw.Stmt, defaultSchema, indexes)
+		key, ok := splitTarget(raw.Stmt, indexes)
 		if !ok {
 			return nil, annotateError(&locatedError{
 				msg:    "statement belongs to no object: " + ignoredStmtSnippet(sql, raw),
@@ -149,23 +152,19 @@ func splitSource(source Source, defaultSchema string, indexes map[splitKey]split
 // splitTarget returns the object a statement defines or changes. An index
 // is recorded in indexes, so a later statement that names it alone finds the
 // relation it is built on.
-func splitTarget(node *pg_query.Node, defaultSchema string, indexes map[splitKey]splitKey) (splitKey, bool) {
+func splitTarget(node *pg_query.Node, indexes map[splitKey]splitKey) (splitKey, bool) {
 	rel := func(rv *pg_query.RangeVar) (splitKey, bool) {
 		if rv == nil {
 			return splitKey{}, false
 		}
-		schema := rv.Schemaname
-		if schema == "" {
-			schema = defaultSchema
-		}
-		return splitKey{kind: splitRelation, schema: schema, name: rv.Relname}, true
+		return splitKey{kind: splitRelation, schema: rv.Schemaname, name: rv.Relname}, true
 	}
 	typ := func(names []*pg_query.Node) (splitKey, bool) {
-		schema, name := splitTypeName(names, defaultSchema)
+		schema, name := splitTypeName(names, "")
 		return splitKey{kind: splitRelation, schema: schema, name: name}, name != ""
 	}
 	routine := func(names []*pg_query.Node) (splitKey, bool) {
-		schema, name, err := splitFuncName(names, defaultSchema)
+		schema, name, err := splitFuncName(names, "")
 		return splitKey{kind: splitRoutine, schema: schema, name: name}, err == nil
 	}
 
@@ -203,18 +202,18 @@ func splitTarget(node *pg_query.Node, defaultSchema string, indexes map[splitKey
 	case *pg_query.Node_CreateFunctionStmt:
 		return routine(n.CreateFunctionStmt.Funcname)
 	case *pg_query.Node_CommentStmt:
-		return commentTarget(n.CommentStmt, defaultSchema, typ, routine)
+		return commentTarget(n.CommentStmt, typ, routine)
 	}
 
 	return splitKey{}, false
 }
 
-func commentTarget(cs *pg_query.CommentStmt, defaultSchema string, typ, routine func([]*pg_query.Node) (splitKey, bool)) (splitKey, bool) {
+func commentTarget(cs *pg_query.CommentStmt, typ, routine func([]*pg_query.Node) (splitKey, bool)) (splitKey, bool) {
 	relation := func(names []string) (splitKey, bool) {
 		if len(names) == 0 {
 			return splitKey{}, false
 		}
-		schema, name := schemaName(names, defaultSchema)
+		schema, name := schemaName(names, "")
 		return splitKey{kind: splitRelation, schema: schema, name: name}, true
 	}
 

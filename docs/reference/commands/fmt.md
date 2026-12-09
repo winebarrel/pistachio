@@ -27,10 +27,7 @@ The [general options](index.md#general-options) apply as well.
 :   Write nothing. Report the files that are not formatted. Exit with 2 when there is at least one such file and no file failed. The environment variable is `PISTA_FMT_CHECK`.
 
 `--split=`*dir*
-:   Write one file per object into *dir* instead of formatting the files in place. This covers each table, view, enum, domain, composite type, sequence and routine. The files are named the way [`pista dump --split`](dump.md) names them, and a file that exists is overwritten. Names that collide are the exception. Overloaded routines share one file, and when a routine and a relation have the same name, the one that comes first in the input gets the name without a suffix. Standard output receives the path of each file written. This option cannot be used with `--check`, and cannot be set from the config file. The config file key `split` applies to `pista dump` only.
-
-`-n` *schema*, `--schemas=`*schema*
-:   The schema that an unqualified name is in, for the file name under `--split`. Only the first is used. The default is `public`. The environment variable is `PISTA_SCHEMAS`.
+:   Write one file per object into *dir* instead of formatting the files in place. This covers each table, view, enum, domain, composite type, sequence and routine. The files are named the way [`pista dump --split`](dump.md) names them, and a file that exists is overwritten. Names that collide are the exception. Overloaded routines share one file, and when a routine and a relation have the same name, the one that comes first in the input gets the name without a suffix. An object whose name is not qualified with a schema gets a file named `<name>.sql`, and is a different object from one that a qualified name gives, even when the schema would be the same. Standard output receives the path of each file written. This option cannot be used with `--check`, and cannot be set from the config file. The config file key `split` applies to `pista dump` only.
 
 `--strip-renamed-from`
 :   Remove every `-- pista:renamed-from` directive, then format the file. A directive is removed only when it is on a line of its own. Use this after the renames are applied. This option cannot be set from the config file.

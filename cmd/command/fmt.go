@@ -26,20 +26,11 @@ type Fmt struct {
 	// The input files are left as they are. The config file key of the same
 	// name is dump's: set here, it would split every pista fmt.
 	Split string `type:"path" xor:"check-split" noconfig:"" help:"Write each table/view/enum/domain/composite type/sequence/routine, with the statements that change it, as a separate file in the specified directory. The input files are not changed."`
-	// Schemas names the files --split writes for an unqualified name, the
-	// way parse qualifies one.
-	Schemas []string `short:"n" env:"PISTA_SCHEMAS" default:"public" help:"Schema to qualify unqualified names with under --split. Only the first is used."`
 	// StripRenamedFrom is for the cleanup after a rename has been applied.
 	StripRenamedFrom bool `noconfig:"" help:"Remove every -- pista:renamed-from directive."`
 	// DSQLStripAsync turns a schema written for Aurora DSQL into one
 	// pistachio reads.
 	DSQLStripAsync bool `env:"PISTA_DSQL_STRIP_ASYNC" help:"Remove ASYNC from CREATE INDEX ASYNC, which Aurora DSQL takes and PostgreSQL does not."`
-}
-
-// AfterApply trims each schema name the way the global option does.
-func (cmd *Fmt) AfterApply() error {
-	trimSchemas(cmd.Schemas)
-	return nil
 }
 
 func (cmd *Fmt) Run(w io.Writer) error {
@@ -146,7 +137,7 @@ func (cmd *Fmt) split(w io.Writer) error {
 		}
 	}
 
-	files, err := pistachio.SplitSources(sources, cmd.Schemas[0])
+	files, err := pistachio.SplitSources(sources)
 	if err != nil {
 		return err
 	}

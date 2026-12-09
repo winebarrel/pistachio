@@ -385,6 +385,7 @@ func TestRun_ConnFlagPlacement(t *testing.T) {
 		{"-c", "postgres://postgres@localhost/postgres", "plan", "x.sql"},
 		{"-n", "myschema", "dump"},
 		{"fmt", "-c", "postgres://postgres@localhost/postgres", "x.sql"},
+		{"fmt", "-n", "myschema", "x.sql"},
 		{"parse", "-c", "postgres://postgres@localhost/postgres", "x.sql"},
 		{"parse", "-m", "old=new", "x.sql"},
 	} {
@@ -575,11 +576,11 @@ func TestRun_FmtSplit(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 
 	var out bytes.Buffer
-	code, stderr := runCLI(t, &out, "fmt", "--split", dir, "-n", "app", path)
+	code, stderr := runCLI(t, &out, "fmt", "--split", dir, path)
 	assert.Equal(t, 0, code, stderr)
-	assert.Equal(t, filepath.Join(dir, "app.users.sql")+"\n", out.String())
+	assert.Equal(t, filepath.Join(dir, "users.sql")+"\n", out.String())
 
-	got, err := os.ReadFile(filepath.Join(dir, "app.users.sql"))
+	got, err := os.ReadFile(filepath.Join(dir, "users.sql"))
 	require.NoError(t, err)
 	assert.Equal(t, "CREATE TABLE users (\n    id integer\n);\n\nCREATE INDEX users_id ON users (id);\n", string(got))
 }

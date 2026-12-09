@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `fmt --split` no longer takes `-n`, and no longer qualifies an unqualified name with `public`. Such an object is written to `<name>.sql`, as `dump --split --omit-schema` names it.
+
 ## [1.92.3] - 2026-12-09
 
 * `fmt --split <dir>` writes the statements of the input files into one file per object, named the way `dump --split` names them, without a database. A table's file holds its indexes, constraints, triggers, policies and comments. The statements keep their text, comments and directives. The config file key `split` still applies to `dump` only.

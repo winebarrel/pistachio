@@ -10,9 +10,10 @@ import (
 
 // SplitSources splits schema SQL into one file per object, named the way
 // dump --split names them, and lays each file out the way pista fmt does.
-// The statements keep the text they were written with.
-func SplitSources(sources []parser.Source, defaultSchema string) (map[string]string, error) {
-	objs, err := parser.SplitObjects(sources, defaultSchema)
+// The statements keep the text they were written with. An unqualified name
+// gives a file name without a schema, as dump --omit-schema writes.
+func SplitSources(sources []parser.Source) (map[string]string, error) {
+	objs, err := parser.SplitObjects(sources)
 	if err != nil {
 		return nil, err
 	}
