@@ -29,20 +29,51 @@ builds:
       - MACOSX_DEPLOYMENT_TARGET=13.0
     goos: [darwin]
     goarch: [arm64]
+  # The Linux builds use zig cc, which the release workflow mounts at
+  # /opt/zig. The glibc builds link against glibc 2.34, the version in RHEL 9
+  # and Amazon Linux 2023: the image's gcc links against its own glibc, and
+  # libpg_query takes strlcpy from glibc 2.38 or later when the headers have
+  # it, which would raise the requirement to 2.38. zig cc links against the
+  # glibc version named in the target. The musl builds are linked statically
+  # and need no libc.
   - <<: *build
     id: linux-amd64
     env:
       - CGO_ENABLED=1
-      - CC=x86_64-linux-gnu-gcc
-      - CXX=x86_64-linux-gnu-g++
+      - CC=/opt/zig/zig cc -target x86_64-linux-gnu.2.34
+      - CXX=/opt/zig/zig c++ -target x86_64-linux-gnu.2.34
     goos: [linux]
     goarch: [amd64]
   - <<: *build
     id: linux-arm64
     env:
       - CGO_ENABLED=1
-      - CC=aarch64-linux-gnu-gcc
-      - CXX=aarch64-linux-gnu-g++
+      - CC=/opt/zig/zig cc -target aarch64-linux-gnu.2.34
+      - CXX=/opt/zig/zig c++ -target aarch64-linux-gnu.2.34
+    goos: [linux]
+    goarch: [arm64]
+  - <<: *build
+    id: linux-amd64-musl
+    env:
+      - CGO_ENABLED=1
+      - CC=/opt/zig/zig cc -target x86_64-linux-musl
+      - CXX=/opt/zig/zig c++ -target x86_64-linux-musl
+    ldflags:
+      - -X main.version={{.Version}}
+      - -linkmode=external
+      - -extldflags=-static
+    goos: [linux]
+    goarch: [amd64]
+  - <<: *build
+    id: linux-arm64-musl
+    env:
+      - CGO_ENABLED=1
+      - CC=/opt/zig/zig cc -target aarch64-linux-musl
+      - CXX=/opt/zig/zig c++ -target aarch64-linux-musl
+    ldflags:
+      - -X main.version={{.Version}}
+      - -linkmode=external
+      - -extldflags=-static
     goos: [linux]
     goarch: [arm64]
   - <<: *build
@@ -54,14 +85,21 @@ builds:
     goos: [windows]
     goarch: [amd64]
 archives:
-  - formats: [tar.gz]
+  - id: default
+    ids: [darwin-amd64, darwin-arm64, linux-amd64, linux-arm64, windows-amd64]
+    formats: [tar.gz]
     format_overrides:
       - goos: windows
         formats: [zip]
+  - id: musl
+    ids: [linux-amd64-musl, linux-arm64-musl]
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}_musl"
 checksum:
   name_template: "checksums.txt"
 homebrew_casks:
-  - repository:
+  - ids: [default]
+    repository:
       owner: winebarrel
       name: homebrew-pistachio
     # Leave the committer out of the API call so GitHub signs the tap commit
@@ -84,12 +122,20 @@ homebrew_casks:
         end
       end
 nfpms:
-  - file_name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Arch }}"
+  - &nfpm
+    id: glibc
+    ids: [linux-amd64, linux-arm64]
+    file_name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Arch }}"
     homepage: https://github.com/winebarrel/pistachio
     description: pistachio is a declarative schema management tool for PostgreSQL.
     license: MIT
     maintainer: "Genki Sugawara <sugawara@winebarrel.jp>"
     formats:
-      - apk
       - deb
       - rpm
+  # Alpine uses musl.
+  - <<: *nfpm
+    id: musl
+    ids: [linux-amd64-musl, linux-arm64-musl]
+    formats:
+      - apk

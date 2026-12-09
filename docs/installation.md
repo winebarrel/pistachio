@@ -26,6 +26,10 @@ Download the latest binary from [Releases](https://github.com/winebarrel/pistach
 | Linux   | amd64, arm64 |
 | Windows | amd64        |
 
+The Linux binaries need glibc 2.34 or later. The archives whose names end in
+`_musl` hold statically linked binaries that need no libc. The `.deb` and
+`.rpm` packages hold the glibc binaries, and the `.apk` packages the musl ones.
+
 ## Docker
 
 Each release is also published as a container image:
@@ -49,6 +53,9 @@ GitHub CLI:
 gh attestation verify pistachio_<version>_<os>_<arch>.tar.gz --repo winebarrel/pistachio
 gh attestation verify oci://ghcr.io/winebarrel/pistachio:<tag> --repo winebarrel/pistachio
 ```
+
+The name of a musl archive ends in `_musl`, as in
+`pistachio_<version>_linux_<arch>_musl.tar.gz`.
 
 The `pista` binary inside each archive is attested too, so an installed
 binary can be verified directly:
