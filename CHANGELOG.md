@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.92.4] - 2026-12-09
 
 * `fmt --split` no longer takes `-n`, and no longer qualifies an unqualified name with `public`. Such an object is written to `<name>.sql`, as `dump --split --omit-schema` names it.
 
@@ -1011,7 +1011,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.3...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.4...HEAD
+[1.92.4]: https://github.com/winebarrel/pistachio/compare/v1.92.3...v1.92.4
 [1.92.3]: https://github.com/winebarrel/pistachio/compare/v1.92.2...v1.92.3
 [1.92.2]: https://github.com/winebarrel/pistachio/compare/v1.92.1...v1.92.2
 [1.92.1]: https://github.com/winebarrel/pistachio/compare/v1.92.0...v1.92.1
