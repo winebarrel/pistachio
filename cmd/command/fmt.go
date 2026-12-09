@@ -4,11 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
+	"github.com/winebarrel/pistachio"
 	"github.com/winebarrel/pistachio/dsql"
 	"github.com/winebarrel/pistachio/format"
+	"github.com/winebarrel/pistachio/parser"
 )
 
 // ErrFormatDiff is returned by Fmt.Run when --check is set and a file is not
@@ -17,7 +21,14 @@ var ErrFormatDiff = errors.New("files need formatting")
 
 type Fmt struct {
 	Files []string `arg:"" help:"Path to the schema SQL file(s)."`
-	Check bool     `env:"PISTA_FMT_CHECK" help:"Report the files that are not formatted instead of writing them. Exits with code 2 when there are any."`
+	Check bool     `xor:"check-split" env:"PISTA_FMT_CHECK" help:"Report the files that are not formatted instead of writing them. Exits with code 2 when there are any."`
+	// Split writes the files the way dump --split does, without a database.
+	// The input files are left as they are. The config file key of the same
+	// name is dump's: set here, it would split every pista fmt.
+	Split string `type:"path" xor:"check-split" noconfig:"" help:"Write each table/view/enum/domain/composite type/sequence/routine, with the statements that change it, as a separate file in the specified directory. The input files are not changed."`
+	// Schemas names the files --split writes for an unqualified name, the
+	// way parse qualifies one.
+	Schemas []string `short:"n" env:"PISTA_SCHEMAS" default:"public" help:"Schema to qualify unqualified names with under --split. Only the first is used."`
 	// StripRenamedFrom is for the cleanup after a rename has been applied.
 	StripRenamedFrom bool `noconfig:"" help:"Remove every -- pista:renamed-from directive."`
 	// DSQLStripAsync turns a schema written for Aurora DSQL into one
@@ -25,7 +36,17 @@ type Fmt struct {
 	DSQLStripAsync bool `env:"PISTA_DSQL_STRIP_ASYNC" help:"Remove ASYNC from CREATE INDEX ASYNC, which Aurora DSQL takes and PostgreSQL does not."`
 }
 
+// AfterApply trims each schema name the way the global option does.
+func (cmd *Fmt) AfterApply() error {
+	trimSchemas(cmd.Schemas)
+	return nil
+}
+
 func (cmd *Fmt) Run(w io.Writer) error {
+	if cmd.Split != "" {
+		return cmd.split(w)
+	}
+
 	var failed, diff int
 
 	for _, path := range cmd.Files {
@@ -71,14 +92,9 @@ func (cmd *Fmt) formatFile(path string, w io.Writer) (bool, error) {
 		return false, err
 	}
 
-	in := string(src)
-	if cmd.DSQLStripAsync {
-		in = dsql.StripAsync(in)
-	}
-	if cmd.StripRenamedFrom {
-		if in, err = format.StripRenamedFrom(in); err != nil {
-			return false, err
-		}
+	in, err := cmd.prepare(string(src))
+	if err != nil {
+		return false, err
 	}
 
 	out, err := format.Format(in)
@@ -103,6 +119,51 @@ func (cmd *Fmt) formatFile(path string, w io.Writer) (bool, error) {
 	fmt.Fprintln(w, path) //nolint:errcheck
 
 	return true, nil
+}
+
+// prepare applies the changes the flags ask for before the SQL is laid out.
+func (cmd *Fmt) prepare(sql string) (string, error) {
+	if cmd.DSQLStripAsync {
+		sql = dsql.StripAsync(sql)
+	}
+	if cmd.StripRenamedFrom {
+		return format.StripRenamedFrom(sql)
+	}
+	return sql, nil
+}
+
+// split writes one file per object into the --split directory and prints
+// the path of each.
+func (cmd *Fmt) split(w io.Writer) error {
+	sources, err := parser.ReadSQLFiles(cmd.Files)
+	if err != nil {
+		return err
+	}
+
+	for i := range sources {
+		if sources[i].SQL, err = cmd.prepare(sources[i].SQL); err != nil {
+			return fmt.Errorf("%s: %w", sources[i].Name, err)
+		}
+	}
+
+	files, err := pistachio.SplitSources(sources, cmd.Schemas[0])
+	if err != nil {
+		return err
+	}
+
+	if err := os.MkdirAll(cmd.Split, 0o755); err != nil {
+		return fmt.Errorf("failed to create directory: %w", err)
+	}
+
+	if _, err := writeDumpFiles(cmd.Split, files); err != nil {
+		return err
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		fmt.Fprintln(w, filepath.Join(cmd.Split, name)) //nolint:errcheck
+	}
+
+	return nil
 }
 
 // writeFileAtomic writes content next to path and renames it over path, so a

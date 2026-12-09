@@ -527,3 +527,31 @@ func TestYAMLConfig_PathFlagsExpandHome(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, want, cli.ApplyFrom.PlanFile)
 }
+
+// A key one command reads from the file can share its name with a flag of
+// another command that may not be set there. The file sets the first and
+// leaves the second alone.
+func TestYAMLConfig_SharedNameWithCommandLineOnly(t *testing.T) {
+	var cli struct {
+		Config kong.ConfigFlag `name:"config"`
+		A      struct {
+			Split string `noconfig:""`
+		} `cmd:""`
+		B struct {
+			Split string
+		} `cmd:""`
+	}
+	parse := func(args ...string) error {
+		parser, err := kong.New(&cli, kong.Configuration(pistachio.YAMLConfig), kong.Exit(func(int) {}))
+		require.NoError(t, err)
+		_, err = parser.Parse(args)
+		return err
+	}
+	path := writeConfig(t, "split: dir\n")
+
+	require.NoError(t, parse("--config", path, "a"))
+	assert.Empty(t, cli.A.Split)
+
+	require.NoError(t, parse("--config", path, "b"))
+	assert.Equal(t, "dir", cli.B.Split)
+}

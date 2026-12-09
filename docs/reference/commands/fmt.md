@@ -6,6 +6,7 @@ Format schema SQL files in place.
 
 ```
 pista fmt [option...] file...
+pista fmt --split=dir [option...] file...
 ```
 
 ## Description
@@ -16,12 +17,20 @@ Without `--strip-renamed-from` and `--dsql-strip-async`, only the whitespace bet
 
 `pista dump` writes its output through the same formatter, so a dump needs no formatting.
 
+With `--split`, the input files are not changed. The statements are written to one file per object, each file formatted. A statement goes to the file of the object it defines or changes: `CREATE INDEX`, `ALTER TABLE`, `CREATE TRIGGER`, `CREATE POLICY` and `COMMENT ON` a column, a constraint, a trigger or a policy go to the file of their table, and `ALTER SEQUENCE` to the file of its sequence. `COMMENT ON INDEX` and `ALTER INDEX` go to the file of the table that the index is created on in the input. A statement keeps the comments and directives written before it, and a comment on the line of its semicolon. Overloaded routines share one file. The statements in a file are in the order of the input. A statement that belongs to no object, `SET` or `CREATE EXTENSION` for example, is an error, and no file is written.
+
 ## Options
 
 The [general options](index.md#general-options) apply as well.
 
 `--check`
 :   Write nothing. Report the files that are not formatted. Exit with 2 when there is at least one such file and no file failed. The environment variable is `PISTA_FMT_CHECK`.
+
+`--split=`*dir*
+:   Write one file per object into *dir* instead of formatting the files in place. This covers each table, view, enum, domain, composite type, sequence and routine. The files are named the way [`pista dump --split`](dump.md) names them, and a file that exists is overwritten. Standard output receives the path of each file written. This option cannot be used with `--check`, and cannot be set from the config file. The config file key `split` applies to `pista dump` only.
+
+`-n` *schema*, `--schemas=`*schema*
+:   The schema that an unqualified name is in, for the file name under `--split`. Only the first is used. The default is `public`. The environment variable is `PISTA_SCHEMAS`.
 
 `--strip-renamed-from`
 :   Remove every `-- pista:renamed-from` directive, then format the file. A directive is removed only when it is on a line of its own. Use this after the renames are applied. This option cannot be set from the config file.
@@ -31,7 +40,7 @@ The [general options](index.md#general-options) apply as well.
 
 ## Exit status
 
-The exit status is 0 when every file was formatted. With `--check`, it is 0 when every file was already formatted. It is 1 when a file could not be parsed or written, and 80 on a usage error. With `--check`, it is 2 when a file is not formatted and no file failed.
+The exit status is 0 when every file was formatted. With `--check`, it is 0 when every file was already formatted. It is 1 when a file could not be parsed or written, or a statement belongs to no object under `--split`, and 80 on a usage error. With `--check`, it is 2 when a file is not formatted and no file failed.
 
 ## Environment
 
@@ -45,6 +54,12 @@ Format a directory, and check it in CI:
 pista fmt schema/*.sql
 pista fmt --check schema/*.sql
 echo $?  # 0: formatted, 2: not formatted, 1: error
+```
+
+Split one schema file into one file per object:
+
+```bash
+pista fmt --split schema/ schema.sql
 ```
 
 Remove the rename directives after the renames are applied:

@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `fmt --split <dir>` writes the statements of the input files into one file per object, named the way `dump --split` names them, without a database. A table's file holds its indexes, constraints, triggers, policies and comments. The statements keep their text, comments and directives. The config file key `split` still applies to `dump` only.
+
 ## [1.92.2] - 2026-12-09
 
 * The Linux binaries need glibc 2.34 or later again, as before 1.91.0. Since 1.91.0 they needed glibc 2.38 and did not start on RHEL 9, Amazon Linux 2023 or Debian 12. Statically linked musl binaries are released as `pistachio_<version>_linux_<arch>_musl.tar.gz`, and the `.apk` packages hold them.
