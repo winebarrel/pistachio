@@ -391,10 +391,10 @@ func TestFmt_Run_Split(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 
 	var buf bytes.Buffer
-	cmd := &command.Fmt{Files: []string{path}, Split: dir, Schemas: []string{"app"}, StripRenamedFrom: true, DSQLStripAsync: true}
+	cmd := &command.Fmt{Files: []string{path}, Split: dir, StripRenamedFrom: true, DSQLStripAsync: true}
 	require.NoError(t, cmd.Run(&buf))
 
-	items, err := os.ReadFile(filepath.Join(dir, "app.items.sql"))
+	items, err := os.ReadFile(filepath.Join(dir, "items.sql"))
 	require.NoError(t, err)
 	assert.Equal(t, "create table items (\n    id integer not null,\n    name text\n);\n\ncreate unique index items_name_idx on items (name);\n", string(items))
 
@@ -402,7 +402,7 @@ func TestFmt_Run_Split(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "create table s.tags (\n    id integer\n);\n", string(tags))
 
-	assert.Equal(t, filepath.Join(dir, "app.items.sql")+"\n"+filepath.Join(dir, "s.tags.sql")+"\n", buf.String())
+	assert.Equal(t, filepath.Join(dir, "items.sql")+"\n"+filepath.Join(dir, "s.tags.sql")+"\n", buf.String())
 
 	got, err := os.ReadFile(path)
 	require.NoError(t, err)
@@ -410,20 +410,20 @@ func TestFmt_Run_Split(t *testing.T) {
 }
 
 func TestFmt_Run_SplitMissingFile(t *testing.T) {
-	cmd := &command.Fmt{Files: []string{filepath.Join(t.TempDir(), "missing.sql")}, Split: t.TempDir(), Schemas: []string{"public"}}
+	cmd := &command.Fmt{Files: []string{filepath.Join(t.TempDir(), "missing.sql")}, Split: t.TempDir()}
 	require.ErrorContains(t, cmd.Run(&bytes.Buffer{}), "failed to read SQL file")
 }
 
 func TestFmt_Run_SplitStripRenamedFromError(t *testing.T) {
 	path := writeSQLFile(t, "schema.sql", "create table t (id integer); 'unterminated\n")
-	cmd := &command.Fmt{Files: []string{path}, Split: t.TempDir(), Schemas: []string{"public"}, StripRenamedFrom: true}
+	cmd := &command.Fmt{Files: []string{path}, Split: t.TempDir(), StripRenamedFrom: true}
 	require.ErrorContains(t, cmd.Run(&bytes.Buffer{}), path+":")
 }
 
 func TestFmt_Run_SplitNoObject(t *testing.T) {
 	path := writeSQLFile(t, "schema.sql", "set search_path = x;\n")
 	dir := filepath.Join(t.TempDir(), "out")
-	cmd := &command.Fmt{Files: []string{path}, Split: dir, Schemas: []string{"public"}}
+	cmd := &command.Fmt{Files: []string{path}, Split: dir}
 	require.ErrorContains(t, cmd.Run(&bytes.Buffer{}), "statement belongs to no object")
 
 	_, err := os.Stat(dir)
@@ -433,6 +433,6 @@ func TestFmt_Run_SplitNoObject(t *testing.T) {
 func TestFmt_Run_SplitUnwritableDir(t *testing.T) {
 	path := writeSQLFile(t, "schema.sql", "create table t (id integer);\n")
 	file := writeSQLFile(t, "file", "")
-	cmd := &command.Fmt{Files: []string{path}, Split: filepath.Join(file, "out"), Schemas: []string{"public"}}
+	cmd := &command.Fmt{Files: []string{path}, Split: filepath.Join(file, "out")}
 	require.ErrorContains(t, cmd.Run(&bytes.Buffer{}), "failed to create directory")
 }

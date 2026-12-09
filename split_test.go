@@ -17,19 +17,19 @@ create table "my table" (id integer);
 create function t() returns integer language sql as $$ select 1 $$;
 create table s.t (id integer);
 create table t (id integer);
-`}}, "public")
+`}})
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string]string{
-		"public.My_Table.sql":   "create table \"My Table\" (\n    id integer,\n    name text\n);\n\ncreate index my_table_name on \"My Table\" (name);\n",
-		"public.my_table_2.sql": "create table \"my table\" (\n    id integer\n);\n",
-		"public.t.sql":          "create function t() returns integer language sql as $$ select 1 $$;\n",
-		"s.t.sql":               "create table s.t (\n    id integer\n);\n",
-		"public.t_2.sql":        "create table t (\n    id integer\n);\n",
+		"My_Table.sql":   "create table \"My Table\" (\n    id integer,\n    name text\n);\n\ncreate index my_table_name on \"My Table\" (name);\n",
+		"my_table_2.sql": "create table \"my table\" (\n    id integer\n);\n",
+		"t.sql":          "create function t() returns integer language sql as $$ select 1 $$;\n",
+		"s.t.sql":        "create table s.t (\n    id integer\n);\n",
+		"t_2.sql":        "create table t (\n    id integer\n);\n",
 	}, files)
 }
 
 func TestSplitSources_Error(t *testing.T) {
-	_, err := pistachio.SplitSources([]parser.Source{{Name: "a.sql", SQL: "set search_path = x;\n"}}, "public")
+	_, err := pistachio.SplitSources([]parser.Source{{Name: "a.sql", SQL: "set search_path = x;\n"}})
 	require.ErrorContains(t, err, "statement belongs to no object")
 }
