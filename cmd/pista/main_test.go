@@ -385,7 +385,6 @@ func TestRun_ConnFlagPlacement(t *testing.T) {
 		{"-c", "postgres://postgres@localhost/postgres", "plan", "x.sql"},
 		{"-n", "myschema", "dump"},
 		{"fmt", "-c", "postgres://postgres@localhost/postgres", "x.sql"},
-		{"fmt", "-n", "myschema", "x.sql"},
 		{"parse", "-c", "postgres://postgres@localhost/postgres", "x.sql"},
 		{"parse", "-m", "old=new", "x.sql"},
 	} {
@@ -569,4 +568,43 @@ func TestRun_DiffGitFileCount(t *testing.T) {
 			assert.Equal(t, "ALTER TABLE public.a ADD COLUMN name text;\n", stdout.String())
 		})
 	}
+}
+
+func TestRun_FmtSplit(t *testing.T) {
+	path := writeFile(t, "schema.sql", "CREATE TABLE users (id integer);\nCREATE INDEX users_id ON users (id);\n")
+	dir := filepath.Join(t.TempDir(), "out")
+
+	var out bytes.Buffer
+	code, stderr := runCLI(t, &out, "fmt", "--split", dir, "-n", "app", path)
+	assert.Equal(t, 0, code, stderr)
+	assert.Equal(t, filepath.Join(dir, "app.users.sql")+"\n", out.String())
+
+	got, err := os.ReadFile(filepath.Join(dir, "app.users.sql"))
+	require.NoError(t, err)
+	assert.Equal(t, "CREATE TABLE users (\n    id integer\n);\n\nCREATE INDEX users_id ON users (id);\n", string(got))
+}
+
+func TestRun_FmtSplitWithCheck(t *testing.T) {
+	path := writeFile(t, "schema.sql", "CREATE TABLE users (id integer);\n")
+
+	var out bytes.Buffer
+	code, stderr := runCLI(t, &out, "fmt", "--split", t.TempDir(), "--check", path)
+	assert.NotEqual(t, 0, code)
+	assert.Contains(t, stderr, "--check and --split can't be used together")
+}
+
+// The split key of the config file is dump's. fmt reads --split from the
+// command line only, so the key leaves fmt formatting in place.
+func TestRun_SplitInConfigLeavesFmt(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "out")
+	config := writeFile(t, "pista.yml", "split: "+dir+"\n")
+	path := writeFile(t, "schema.sql", "CREATE TABLE users (id integer);\n")
+
+	var out bytes.Buffer
+	code, stderr := runCLI(t, &out, "--config", config, "fmt", path)
+	assert.Equal(t, 0, code, stderr)
+	assert.Equal(t, path+"\n", out.String())
+
+	_, err := os.Stat(dir)
+	assert.True(t, os.IsNotExist(err))
 }

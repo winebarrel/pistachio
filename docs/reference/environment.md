@@ -20,7 +20,7 @@ These options have no variable:
 | `PISTA_CONN_STR` | `--conn-string` | plan, apply, apply-from, dump |
 | `PISTA_DBNAME` | `--dbname` | plan, apply, apply-from, dump |
 | `PISTA_PASSWORD` | `--password` | plan, apply, apply-from, dump |
-| `PISTA_SCHEMAS` | `--schemas` | plan, apply, dump, diff, parse, lint |
+| `PISTA_SCHEMAS` | `--schemas` | plan, apply, dump, diff, parse, lint, fmt |
 | `PISTA_SEARCH_PATH` | `--search-path` | plan, apply, dump |
 | `PISTA_ENGINE` | `--engine` | plan, apply, dump |
 | `PISTA_INCLUDE` | `--include` | plan, apply, dump, diff |

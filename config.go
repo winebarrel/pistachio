@@ -39,7 +39,9 @@ type yamlResolver struct {
 }
 
 func (y *yamlResolver) Resolve(_ *kong.Context, _ *kong.Path, flag *kong.Flag) (any, error) {
-	if isMetaFlag(flag) {
+	// A key another command reads from the file can share its name with a
+	// flag that may not be set there, split for one.
+	if isMetaFlag(flag) || isCommandLineOnly(flag) {
 		return nil, nil
 	}
 	v, ok := y.values[flag.Name]
@@ -58,7 +60,8 @@ func (y *yamlResolver) Resolve(_ *kong.Context, _ *kong.Path, flag *kong.Flag) (
 }
 
 func (y *yamlResolver) Validate(app *kong.Application) error {
-	// configurable maps a flag name to whether the file may set it.
+	// configurable maps a flag name to whether the file may set it for
+	// some command.
 	configurable := map[string]bool{}
 	collectFlagNames(app.Node, app.HelpFlag, configurable)
 
@@ -88,7 +91,7 @@ func collectFlagNames(node *kong.Node, help *kong.Flag, out map[string]bool) {
 		if flag == help || isMetaFlag(flag) {
 			continue
 		}
-		out[flag.Name] = !isCommandLineOnly(flag)
+		out[flag.Name] = out[flag.Name] || !isCommandLineOnly(flag)
 	}
 	for _, child := range node.Children {
 		collectFlagNames(child, help, out)
