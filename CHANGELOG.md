@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.92.3] - 2026-12-09
 
 * `fmt --split <dir>` writes the statements of the input files into one file per object, named the way `dump --split` names them, without a database. A table's file holds its indexes, constraints, triggers, policies and comments. The statements keep their text, comments and directives. The config file key `split` still applies to `dump` only.
 
@@ -1007,7 +1007,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.2...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.3...HEAD
+[1.92.3]: https://github.com/winebarrel/pistachio/compare/v1.92.2...v1.92.3
 [1.92.2]: https://github.com/winebarrel/pistachio/compare/v1.92.1...v1.92.2
 [1.92.1]: https://github.com/winebarrel/pistachio/compare/v1.92.0...v1.92.1
 [1.92.0]: https://github.com/winebarrel/pistachio/compare/v1.91.0...v1.92.0
