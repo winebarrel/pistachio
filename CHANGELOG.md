@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.92.2] - 2026-12-09
 
 * The Linux binaries need glibc 2.34 or later again, as before 1.91.0. Since 1.91.0 they needed glibc 2.38 and did not start on RHEL 9, Amazon Linux 2023 or Debian 12. Statically linked musl binaries are released as `pistachio_<version>_linux_<arch>_musl.tar.gz`, and the `.apk` packages hold them.
 
@@ -1003,7 +1003,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.1...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.2...HEAD
+[1.92.2]: https://github.com/winebarrel/pistachio/compare/v1.92.1...v1.92.2
 [1.92.1]: https://github.com/winebarrel/pistachio/compare/v1.92.0...v1.92.1
 [1.92.0]: https://github.com/winebarrel/pistachio/compare/v1.91.0...v1.92.0
 [1.91.0]: https://github.com/winebarrel/pistachio/compare/v1.90.3...v1.91.0
