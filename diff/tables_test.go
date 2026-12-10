@@ -779,6 +779,38 @@ func TestDiffColumns_generatedExpressionChange(t *testing.T) {
 	assert.Equal(t, []string{"ALTER TABLE public.products ALTER COLUMN total SET EXPRESSION AS (price * quantity * 2);"}, stmts)
 }
 
+func TestExpressionChangedColumns(t *testing.T) {
+	current := newTable("public", "products")
+	current.Columns.Set("total", &model.Column{Name: "total", TypeName: "numeric(10,2)", Generated: 's', Default: new("price * quantity")})
+	current.Columns.Set("tax", &model.Column{Name: "tax", TypeName: "numeric(10,2)", Generated: 's', Default: new("price * 0.1")})
+	current.Constraints.Set("products_price_check", &model.Constraint{
+		Name: "products_price_check", Type: model.ConstraintType('c'), Definition: "CHECK (price > 0)",
+	})
+
+	desired := newTable("public", "products")
+	desired.Columns.Set("total", &model.Column{Name: "total", TypeName: "numeric(10,2)", Generated: 's', Default: new("price * quantity * 2")})
+	desired.Columns.Set("tax", &model.Column{Name: "tax", TypeName: "numeric(10,2)", Generated: 's', Default: new("price * 0.1")})
+
+	// A CHECK does not stop SET EXPRESSION on a stored column.
+	cols, err := expressionChangedColumns("public.products", current, desired)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"public.products.total"}, cols)
+}
+
+func TestExpressionChangedColumns_virtualWithCheck(t *testing.T) {
+	current := newTable("public", "products")
+	current.Columns.Set("total", &model.Column{Name: "total", TypeName: "numeric(10,2)", Generated: 'v', Default: new("price * quantity")})
+	current.Constraints.Set("products_price_check", &model.Constraint{
+		Name: "products_price_check", Type: model.ConstraintType('c'), Definition: "CHECK (price > 0)",
+	})
+
+	desired := newTable("public", "products")
+	desired.Columns.Set("total", &model.Column{Name: "total", TypeName: "numeric(10,2)", Generated: 'v', Default: new("price * quantity * 2")})
+
+	_, err := expressionChangedColumns("public.products", current, desired)
+	require.EqualError(t, err, "column public.products.total: PostgreSQL cannot change the expression of a virtual generated column on a table with a CHECK constraint")
+}
+
 func TestDiffColumns_generatedExpressionTopLevelCastAdded(t *testing.T) {
 	// Adding a top-level cast on the desired side must NOT slip through;
 	// the strict equalSelectExpr (no DEFAULT-style symmetric top-level
