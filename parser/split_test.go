@@ -85,6 +85,17 @@ COMMENT ON POLICY p ON posts IS 'p';
 	}, got)
 }
 
+// A comment on the line of the last statement stays on that line, and the
+// comments after it follow the statement.
+func TestSplitObjects_LastStatementComment(t *testing.T) {
+	got := splitObjects(t, "CREATE TABLE users (id integer);\nCREATE TABLE posts (id integer); -- note\n-- end\n")
+
+	assert.Equal(t, map[string]string{
+		"users": "CREATE TABLE users (id integer);\n",
+		"posts": "CREATE TABLE posts (id integer); -- note\n\n-- end\n",
+	}, got)
+}
+
 func TestSplitObjects_OtherObjects(t *testing.T) {
 	got := splitObjects(t, `
 CREATE TYPE s.status AS ENUM ('a', 'b');
