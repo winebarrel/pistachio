@@ -1130,6 +1130,114 @@ func TestDiffColumns_identitySkipsNotNull(t *testing.T) {
 	assert.Empty(t, notNullDrops)
 }
 
+func TestNotNullValiditySQL_addNotValid(t *testing.T) {
+	current := newTable("public", "users")
+	current.Columns.Set("name", &model.Column{Name: "name", TypeName: "text"})
+
+	desired := newTable("public", "users")
+	desired.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullNotValid: true})
+	desired.Columns.Set("email", &model.Column{Name: "email", TypeName: "text", NotNull: true, NotNullNotValid: true, NotNullName: new("users_email_nn")})
+
+	stmts, added := notNullValiditySQL("public.users", "users", current, desired)
+	assert.Equal(t, []string{
+		"ALTER TABLE public.users ADD CONSTRAINT users_name_not_null NOT NULL name NOT VALID;",
+		"ALTER TABLE public.users ADD CONSTRAINT users_email_nn NOT NULL email NOT VALID;",
+	}, stmts)
+	assert.False(t, added)
+}
+
+func TestNotNullValiditySQL_viaNotValid(t *testing.T) {
+	current := newTable("public", "users")
+	current.Columns.Set("name", &model.Column{Name: "name", TypeName: "text"})
+
+	desired := newTable("public", "users")
+	desired.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullViaNotValid: true})
+	// A new column is added NOT NULL, so the directive does nothing for it.
+	desired.Columns.Set("email", &model.Column{Name: "email", TypeName: "text", NotNull: true, NotNullViaNotValid: true})
+
+	stmts, added := notNullValiditySQL("public.users", "users", current, desired)
+	assert.Equal(t, []string{
+		"ALTER TABLE public.users ADD CONSTRAINT users_name_not_null NOT NULL name NOT VALID;",
+		"ALTER TABLE public.users VALIDATE CONSTRAINT users_name_not_null;",
+	}, stmts)
+	assert.True(t, added)
+}
+
+func TestNotNullValiditySQL_validate(t *testing.T) {
+	tests := []struct {
+		name        string
+		currentName *string
+		desiredName *string
+		want        string
+	}{
+		{"unnamed", nil, nil, "old_users_name_not_null"},
+		{"current name", new("users_name_nn"), nil, "users_name_nn"},
+		{"both named", new("users_name_nn"), new("users_name_nn2"), "users_name_nn2"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			current := newTable("public", "old_users")
+			current.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullNotValid: true, NotNullName: tc.currentName})
+
+			desired := newTable("public", "users")
+			desired.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullName: tc.desiredName})
+
+			stmts, added := notNullValiditySQL("public.users", "old_users", current, desired)
+			assert.Equal(t, []string{"ALTER TABLE public.users VALIDATE CONSTRAINT " + tc.want + ";"}, stmts)
+			assert.False(t, added)
+		})
+	}
+}
+
+func TestNotNullValiditySQL_validatedToNotValid(t *testing.T) {
+	current := newTable("public", "users")
+	current.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true})
+
+	desired := newTable("public", "users")
+	desired.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullNotValid: true})
+
+	stmts, added := notNullValiditySQL("public.users", "users", current, desired)
+	assert.Equal(t, []string{
+		"ALTER TABLE public.users ALTER COLUMN name DROP NOT NULL;",
+		"ALTER TABLE public.users ADD CONSTRAINT users_name_not_null NOT NULL name NOT VALID;",
+	}, stmts)
+	assert.False(t, added)
+}
+
+func TestNotNullValiditySQL_noChange(t *testing.T) {
+	current := newTable("public", "users")
+	current.Columns.Set("id", &model.Column{Name: "id", TypeName: "integer", NotNull: true, Identity: model.ColumnIdentity('a')})
+	current.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullNotValid: true})
+
+	desired := newTable("public", "users")
+	desired.Columns.Set("id", &model.Column{Name: "id", TypeName: "integer", NotNull: true, NotNullNotValid: true, Identity: model.ColumnIdentity('a')})
+	desired.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullNotValid: true})
+
+	stmts, added := notNullValiditySQL("public.users", "users", current, desired)
+	assert.Empty(t, stmts)
+	assert.False(t, added)
+}
+
+func TestDiffTables_notNullViaNotValid(t *testing.T) {
+	cur := newTable("public", "users")
+	cur.Columns.Set("name", &model.Column{Name: "name", TypeName: "text"})
+	des := newTable("public", "users")
+	des.Columns.Set("name", &model.Column{Name: "name", TypeName: "text", NotNull: true, NotNullViaNotValid: true})
+
+	current := orderedmap.New[string, *model.Table]()
+	current.Set("public.users", cur)
+	desired := orderedmap.New[string, *model.Table]()
+	desired.Set("public.users", des)
+
+	result, err := DiffTables(current, desired, allowAllDrops{})
+	require.NoError(t, err)
+	assert.True(t, result.HasNotNullViaNotValid)
+	assert.Equal(t, []string{
+		"ALTER TABLE public.users ADD CONSTRAINT users_name_not_null NOT NULL name NOT VALID;",
+		"ALTER TABLE public.users VALIDATE CONSTRAINT users_name_not_null;",
+	}, result.Stmts)
+}
+
 func TestAddColumnSQL_basic(t *testing.T) {
 	col := &model.Column{Name: "name", TypeName: "text", NotNull: true}
 	assert.Equal(t, "ALTER TABLE public.users ADD COLUMN name text NOT NULL;", addColumnSQL("public.users", col))
