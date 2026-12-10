@@ -687,6 +687,23 @@ func TestTable_NotValidConSQL_partitionChild(t *testing.T) {
 	assert.Empty(t, tbl.NotValidConSQL())
 }
 
+func TestTable_NotValidConSQL_notNull(t *testing.T) {
+	// Without a name, PostgreSQL names the constraint. An identity column's
+	// NOT NULL is part of the identity and is not rendered.
+	tbl := newTable("public", "orders")
+	tbl.Columns.Set("id", &model.Column{Name: "id", TypeName: "integer", NotNull: true, NotNullNotValid: true, Identity: model.ColumnIdentity('a')})
+	tbl.Columns.Set("qty", &model.Column{Name: "qty", TypeName: "integer", NotNull: true, NotNullNotValid: true, NotNullName: new("orders_qty_nn")})
+	tbl.Columns.Set("note", &model.Column{Name: "note", TypeName: "text", NotNull: true, NotNullNotValid: true})
+	tbl.Columns.Set("memo", &model.Column{Name: "memo", TypeName: "text", NotNull: true})
+
+	assert.Equal(t,
+		[]string{
+			"ALTER TABLE public.orders ADD CONSTRAINT orders_qty_nn NOT NULL qty NOT VALID;",
+			"ALTER TABLE public.orders ADD NOT NULL note NOT VALID;",
+		},
+		tbl.NotValidConSQL())
+}
+
 func TestTableToSQL_notValidCheck(t *testing.T) {
 	tbl := newTable("public", "orders")
 	tbl.Columns.Set("qty", &model.Column{Name: "qty", TypeName: "integer", NotNull: true})
