@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.93.0] - 2026-12-11
 
 * `-- pista:replaces <index>` on a `CREATE INDEX` creates the index and then drops the named one, which is dropped even without `--allow-drop index`. `--create-index-before-drop` puts the drop of every index the desired schema no longer declares after the index creations on its table or materialized view.
 
@@ -1015,7 +1015,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.92.4...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.93.0...HEAD
+[1.93.0]: https://github.com/winebarrel/pistachio/compare/v1.92.4...v1.93.0
 [1.92.4]: https://github.com/winebarrel/pistachio/compare/v1.92.3...v1.92.4
 [1.92.3]: https://github.com/winebarrel/pistachio/compare/v1.92.2...v1.92.3
 [1.92.2]: https://github.com/winebarrel/pistachio/compare/v1.92.1...v1.92.2
