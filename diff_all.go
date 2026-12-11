@@ -1068,9 +1068,10 @@ func setConcurrentlyDirectives(
 // the index creations on its relation. It implements
 // --create-index-before-drop.
 //
-// An index whose name a desired constraint of its table takes is left
-// unmarked: the constraint statements run before the index statements, and
-// the ADD CONSTRAINT fails while the index still holds the name.
+// An index whose name a desired primary key, unique or exclusion constraint of
+// its table takes is left unmarked. Such a constraint builds an index of that
+// name, the constraint statements run before the index statements, and the
+// ADD CONSTRAINT fails while the old index still holds the name.
 func setDropAfterCreate(
 	tables *orderedmap.Map[string, *model.Table],
 	views *orderedmap.Map[string, *model.View],
@@ -1079,8 +1080,10 @@ func setDropAfterCreate(
 	for k, t := range tables.All() {
 		desired, _ := desiredTables.GetOk(k)
 		for name, idx := range t.Indexes.All() {
-			if desired != nil && desired.Constraints.Has(name) {
-				continue
+			if desired != nil {
+				if con, ok := desired.Constraints.GetOk(name); ok && con.Type.IsIndexBacked() {
+					continue
+				}
 			}
 			idx.DropAfterCreate = true
 		}

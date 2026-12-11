@@ -17,6 +17,13 @@ func TestConstraintType(t *testing.T) {
 
 	assert.False(t, model.ConstraintType('c').IsPrimaryKeyConstraint())
 	assert.False(t, model.ConstraintType('p').IsCheckConstraint())
+
+	for _, b := range []byte{'p', 'u', 'x'} {
+		assert.True(t, model.ConstraintType(b).IsIndexBacked(), string(b))
+	}
+	for _, b := range []byte{'c', 'f', 'n'} {
+		assert.False(t, model.ConstraintType(b).IsIndexBacked(), string(b))
+	}
 }
 
 func TestConstraint_String(t *testing.T) {

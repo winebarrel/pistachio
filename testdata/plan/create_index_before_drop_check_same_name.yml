@@ -1,0 +1,12 @@
+# A CHECK constraint builds no index, so sharing the name of the dropped index
+# does not move its drop ahead of the creations.
+create_index_before_drop: true
+init: |
+  CREATE TABLE public.users (id integer NOT NULL, email text NOT NULL, CONSTRAINT email_check CHECK (email <> ''));
+  CREATE INDEX "email_check" ON public.users (email);
+desired: |
+  CREATE TABLE public.users (id integer NOT NULL, email text NOT NULL, CONSTRAINT email_check CHECK (email <> ''));
+  CREATE INDEX users_email_idx ON public.users (email);
+plan: |
+  CREATE INDEX users_email_idx ON public.users USING btree (email);
+  DROP INDEX public.email_check;
