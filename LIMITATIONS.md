@@ -74,6 +74,17 @@ may fit better than emitting any of it.
 
 Origin: review of [#383](https://github.com/winebarrel/pistachio/pull/383).
 
+## A late index drop fails after a column drop on a partitioned table
+
+`-- pista:replaces` and `--create-index-before-drop` put the drop of the old
+index after the index creations. On a partitioned table those creations run
+after the table statements, which include `ALTER TABLE ... DROP COLUMN`. When
+the plan drops a column the old index reads, the column drop takes the index
+with it, and the `DROP INDEX` that follows fails because the index no longer
+exists. Split the change: drop the index in one run and the column in the next.
+
+Origin: review of [#1226](https://github.com/winebarrel/pistachio/pull/1226).
+
 ## A tablespace changes nothing on a table and re-creates an index
 
 Priority: low. `dump` writes no tablespace on an index, so its output does not

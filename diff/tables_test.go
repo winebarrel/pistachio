@@ -5900,6 +5900,19 @@ func TestDiffIndexes_replaces(t *testing.T) {
 		assert.Empty(t, result.Stmts)
 	})
 
+	t.Run("invalid replacement", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", newIdx("old_idx", oldDef, nil))
+		invalid := newIdx("new_idx", newDef, nil)
+		invalid.Invalid = true
+		current.Set("new_idx", invalid)
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", newIdx("new_idx", newDef, &oldName))
+
+		_, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		assert.EqualError(t, err, "cannot drop index old_idx: its replacement new_idx is invalid; drop new_idx and run again")
+	})
+
 	t.Run("source not found", func(t *testing.T) {
 		current := orderedmap.New[string, *model.Index]()
 		desired := orderedmap.New[string, *model.Index]()

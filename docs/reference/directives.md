@@ -69,7 +69,7 @@ See [Renaming objects](../guides/renaming.md) for column rename caveats.
 
 ## -- pista:replaces
 
-Replaces an index with one of another name. The argument is the name of the old index, unqualified. The plan creates the new index and then drops the old one, so the table is not left without either.
+Replaces an index with one of another name. The argument is the name of the old index. A schema qualifier is accepted and ignored, as for `renamed-from`; the old index is looked up on the same table. The plan creates the new index and then drops the old one, so the table is not left without either.
 
 ```sql
 -- pista:replaces idx_users_name
@@ -83,7 +83,7 @@ DROP INDEX public.idx_users_name;
 
 The old index is dropped even when `--allow-drop` does not include `index`, because the directive names it. With `-- pista:concurrently`, both statements use `CONCURRENTLY`. When the old index no longer exists and the new one does, the directive does nothing, so it can stay in the file.
 
-It is an error when the old index does not exist and the new one does not either, when the desired schema still declares the old index, when the argument is the name of the index itself, and when the statement also carries `-- pista:renamed-from`. `--create-index-before-drop` does the same reordering for every index the desired schema no longer declares, without naming them.
+It is an error when the new index exists but is invalid, as a failed `CREATE INDEX CONCURRENTLY` leaves it. Drop the invalid index and run again. It is also an error when the old index does not exist and the new one does not either, when the desired schema still declares the old index, when the argument is the name of the index itself, and when the statement also carries `-- pista:renamed-from`. `--create-index-before-drop` does the same reordering for every index the desired schema no longer declares, without naming them.
 
 ## -- pista:retype-using
 

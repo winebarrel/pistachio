@@ -1,0 +1,15 @@
+# The constraint takes the name of the index it replaces, so the index is
+# dropped before the constraint is added.
+create_index_before_drop: true
+init: |
+  CREATE TABLE public.users (id integer NOT NULL, email text NOT NULL);
+  CREATE UNIQUE INDEX users_email_key ON public.users (email);
+desired: |
+  CREATE TABLE public.users (id integer NOT NULL, email text NOT NULL, CONSTRAINT users_email_key UNIQUE (email));
+applied: |
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text NOT NULL,
+      CONSTRAINT users_email_key UNIQUE (email)
+  );

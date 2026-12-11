@@ -395,7 +395,7 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 	}
 
 	if options.CreateIndexBeforeDrop {
-		setDropAfterCreate(filteredTables, filteredViews)
+		setDropAfterCreate(filteredTables, filteredViews, desiredTables)
 	}
 
 	if err := setNotNullRoute(desiredTables, options); err != nil {
@@ -1067,12 +1067,21 @@ func setConcurrentlyDirectives(
 // that its drop, when the desired schema no longer declares it, comes after
 // the index creations on its relation. It implements
 // --create-index-before-drop.
+//
+// An index whose name a desired constraint of its table takes is left
+// unmarked: the constraint statements run before the index statements, and
+// the ADD CONSTRAINT fails while the index still holds the name.
 func setDropAfterCreate(
 	tables *orderedmap.Map[string, *model.Table],
 	views *orderedmap.Map[string, *model.View],
+	desiredTables *orderedmap.Map[string, *model.Table],
 ) {
-	for t := range tables.Values() {
-		for idx := range t.Indexes.Values() {
+	for k, t := range tables.All() {
+		desired, _ := desiredTables.GetOk(k)
+		for name, idx := range t.Indexes.All() {
+			if desired != nil && desired.Constraints.Has(name) {
+				continue
+			}
 			idx.DropAfterCreate = true
 		}
 	}

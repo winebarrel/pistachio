@@ -2240,6 +2240,12 @@ func replacedIndexes(current, desired *orderedmap.Map[string, *model.Index]) (ma
 			}
 			return nil, fmt.Errorf("replaced index %s not found", model.Ident(old))
 		}
+		// A CREATE INDEX CONCURRENTLY that failed leaves the new index
+		// invalid. Its definition matches, so it is not built again, and
+		// dropping the old index would leave neither working.
+		if cur, ok := current.GetOk(name); ok && cur.Invalid {
+			return nil, fmt.Errorf("cannot drop index %s: its replacement %s is invalid; drop %s and run again", model.Ident(old), model.Ident(name), model.Ident(name))
+		}
 		if replaced == nil {
 			replaced = map[string]*model.Index{}
 		}
