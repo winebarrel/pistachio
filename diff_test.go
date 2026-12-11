@@ -23,6 +23,7 @@ type diffTestCase struct {
 	Ignored                  string          `yaml:"ignored,omitempty"`
 	DisableIndexConcurrently bool            `yaml:"disable_index_concurrently,omitempty"`
 	ForceIndexConcurrently   bool            `yaml:"force_index_concurrently,omitempty"`
+	CreateIndexBeforeDrop    bool            `yaml:"create_index_before_drop,omitempty"`
 	BulkAlter                bool            `yaml:"bulk_alter,omitempty"`
 	AssumeValidated          bool            `yaml:"assume_validated,omitempty"`
 	Include                  []string        `yaml:"include,omitempty"`
@@ -78,6 +79,7 @@ func TestDiff(t *testing.T) {
 				Files:                    []string{currentFile, desiredFile},
 				DisableIndexConcurrently: tc.DisableIndexConcurrently,
 				ForceIndexConcurrently:   tc.ForceIndexConcurrently,
+				CreateIndexBeforeDrop:    tc.CreateIndexBeforeDrop,
 				BulkAlter:                tc.BulkAlter,
 				AssumeValidated:          tc.AssumeValidated,
 				Explain:                  tc.Explain,

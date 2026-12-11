@@ -1,0 +1,14 @@
+# A dropped table takes its indexes with it, so the flag adds no DROP INDEX.
+create_index_before_drop: true
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX idx_users_name ON public.users (name);
+  CREATE TABLE public.posts (id integer NOT NULL);
+desired: |
+  CREATE TABLE public.posts (id integer NOT NULL);
+plan: |
+  DROP TABLE public.users;
