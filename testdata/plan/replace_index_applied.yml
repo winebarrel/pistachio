@@ -1,0 +1,17 @@
+# The replacement has run: the old index is gone and the new one is there.
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX idx_users_name_v2 ON public.users (name) WHERE name <> '';
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  -- pista:replaces idx_users_name
+  CREATE INDEX idx_users_name_v2 ON public.users (name) WHERE name <> '';
+plan: ""

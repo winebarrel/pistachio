@@ -5837,3 +5837,164 @@ func diffConstraintStmts(fqtn string, current, desired *orderedmap.Map[string, *
 	drops, checkDrops, stmts, comments, disallowed, usingIndex, err := diffConstraints(fqtn, current, desired, dc)
 	return append(append(drops, checkDrops...), stmts...), comments, disallowed, usingIndex, err
 }
+
+func TestDiffIndexes_replaces(t *testing.T) {
+	newIdx := func(name, def string, replaces *string) *model.Index {
+		return &model.Index{Schema: "public", Name: name, Table: "users", Definition: def, Replaces: replaces}
+	}
+	oldName := "old_idx"
+	oldDef := "CREATE INDEX old_idx ON public.users USING btree (name)"
+	newDef := "CREATE INDEX new_idx ON public.users USING btree (name, id)"
+
+	t.Run("creates first and drops despite the policy", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", newIdx("old_idx", oldDef, nil))
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", newIdx("new_idx", newDef, &oldName))
+
+		result, err := diffIndexes(current, desired, nil, nil, false, denyAllDrops{})
+		require.NoError(t, err)
+		assert.Equal(t, []string{newDef + ";", "DROP INDEX public.old_idx;"}, result.Stmts)
+		assert.Equal(t, []string{"DROP INDEX public.old_idx;"}, result.LateDrops)
+		assert.Empty(t, result.DisallowedDropStmts)
+	})
+
+	t.Run("concurrently follows the replacement", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", newIdx("old_idx", oldDef, nil))
+		desired := orderedmap.New[string, *model.Index]()
+		d := newIdx("new_idx", newDef, &oldName)
+		d.Concurrently = true
+		desired.Set("new_idx", d)
+
+		result, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		require.NoError(t, err)
+		assert.Equal(t, []string{
+			"CREATE INDEX CONCURRENTLY new_idx ON public.users USING btree (name, id);",
+			"DROP INDEX CONCURRENTLY public.old_idx;",
+		}, result.Stmts)
+		assert.True(t, result.HasConcurrently)
+	})
+
+	t.Run("partitioned", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", newIdx("old_idx", oldDef, nil))
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", newIdx("new_idx", newDef, &oldName))
+
+		result, err := diffIndexes(current, desired, nil, nil, true, allowAllDrops{})
+		require.NoError(t, err)
+		assert.Empty(t, result.Stmts)
+		assert.Empty(t, result.LateDrops)
+		assert.Equal(t, []string{newDef + ";", "DROP INDEX public.old_idx;"}, result.PartitionedStmts)
+	})
+
+	t.Run("already replaced", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("new_idx", newIdx("new_idx", newDef, nil))
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", newIdx("new_idx", newDef, &oldName))
+
+		result, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		require.NoError(t, err)
+		assert.Empty(t, result.Stmts)
+	})
+
+	t.Run("invalid replacement", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", newIdx("old_idx", oldDef, nil))
+		invalid := newIdx("new_idx", newDef, nil)
+		invalid.Invalid = true
+		current.Set("new_idx", invalid)
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", newIdx("new_idx", newDef, &oldName))
+
+		_, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		assert.EqualError(t, err, "cannot drop index old_idx: its replacement new_idx is invalid; drop new_idx and run again")
+	})
+
+	t.Run("source not found", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", newIdx("new_idx", newDef, &oldName))
+
+		_, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		assert.EqualError(t, err, "replaced index old_idx not found")
+	})
+
+	t.Run("source still declared", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", newIdx("old_idx", oldDef, nil))
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("old_idx", newIdx("old_idx", oldDef, nil))
+		desired.Set("new_idx", newIdx("new_idx", newDef, &oldName))
+
+		_, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		assert.EqualError(t, err, "index new_idx replaces old_idx, which the desired schema still declares")
+	})
+}
+
+func TestDiffIndexes_dropAfterCreate(t *testing.T) {
+	oldDef := "CREATE INDEX old_idx ON public.users USING btree (name)"
+	newDef := "CREATE INDEX new_idx ON public.users USING btree (name, id)"
+
+	t.Run("pure drop follows the creations", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", &model.Index{Schema: "public", Name: "old_idx", Table: "users", Definition: oldDef, DropAfterCreate: true})
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", &model.Index{Schema: "public", Name: "new_idx", Table: "users", Definition: newDef})
+
+		result, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		require.NoError(t, err)
+		assert.Equal(t, []string{newDef + ";", "DROP INDEX public.old_idx;"}, result.Stmts)
+	})
+
+	t.Run("the drop policy still holds", func(t *testing.T) {
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", &model.Index{Schema: "public", Name: "old_idx", Table: "users", Definition: oldDef, DropAfterCreate: true})
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("new_idx", &model.Index{Schema: "public", Name: "new_idx", Table: "users", Definition: newDef})
+
+		result, err := diffIndexes(current, desired, nil, nil, false, denyAllDrops{})
+		require.NoError(t, err)
+		assert.Equal(t, []string{newDef + ";"}, result.Stmts)
+		assert.Equal(t, []string{"-- skipped: DROP INDEX public.old_idx;"}, result.DisallowedDropStmts)
+	})
+
+	t.Run("a changed index is dropped first", func(t *testing.T) {
+		changed := "CREATE INDEX old_idx ON public.users USING btree (name, id)"
+		current := orderedmap.New[string, *model.Index]()
+		current.Set("old_idx", &model.Index{Schema: "public", Name: "old_idx", Table: "users", Definition: oldDef, DropAfterCreate: true})
+		desired := orderedmap.New[string, *model.Index]()
+		desired.Set("old_idx", &model.Index{Schema: "public", Name: "old_idx", Table: "users", Definition: changed})
+
+		result, err := diffIndexes(current, desired, nil, nil, false, allowAllDrops{})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"DROP INDEX public.old_idx;", changed + ";"}, result.Stmts)
+		assert.Empty(t, result.LateDrops)
+	})
+}
+
+func TestDiffTables_replacedIndexDropIsLate(t *testing.T) {
+	current := orderedmap.New[string, *model.Table]()
+	desired := orderedmap.New[string, *model.Table]()
+
+	ct := newTable("public", "users")
+	ct.Columns.Set("id", &model.Column{Name: "id", TypeName: "integer", NotNull: true})
+	ct.Indexes.Set("old_idx", &model.Index{Schema: "public", Name: "old_idx", Table: "users", Definition: "CREATE INDEX old_idx ON public.users USING btree (id)"})
+	current.Set("public.users", ct)
+
+	old := "old_idx"
+	dt := newTable("public", "users")
+	dt.Columns.Set("id", &model.Column{Name: "id", TypeName: "integer", NotNull: true})
+	dt.Indexes.Set("new_idx", &model.Index{Schema: "public", Name: "new_idx", Table: "users", Replaces: &old, Definition: "CREATE INDEX new_idx ON public.users USING btree (id DESC)"})
+	desired.Set("public.users", dt)
+
+	result, err := DiffTables(current, desired, allowAllDrops{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"CREATE INDEX new_idx ON public.users USING btree (id DESC);",
+		"DROP INDEX public.old_idx;",
+	}, result.Stmts)
+	assert.Equal(t, map[string]string{"DROP INDEX public.old_idx;": "public.users"}, result.LateIndexDrops)
+}

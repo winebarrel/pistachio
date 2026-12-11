@@ -22,7 +22,10 @@ var (
 	// Matches -- pista:renamed-from with no name (invalid usage). The pattern
 	// above needs a name, so without this a bare directive matched nothing
 	// and the object was dropped and created instead of renamed.
-	renameWithoutArgPattern     = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:renamed-from[ \t]*\r?$`)
+	renameWithoutArgPattern  = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:renamed-from[ \t]*\r?$`)
+	replacesDirectivePattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:replaces[ \t]+(.+?)[ \t]*\r?$`)
+	// Matches -- pista:replaces with no name (invalid usage).
+	replacesWithoutArgPattern   = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:replaces[ \t]*\r?$`)
 	retypeUsingDirectivePattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:retype-using[ \t]+(.+?)[ \t]*\r?$`)
 	// Matches -- pista:retype-using with no expression (invalid usage).
 	retypeUsingWithoutArgPattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:retype-using[ \t]*\r?$`)
@@ -60,6 +63,7 @@ var (
 // knownDirectives lists all recognized directive names.
 var knownDirectives = map[string]bool{
 	"renamed-from":           true,
+	"replaces":               true,
 	"execute":                true,
 	"execute-first":          true,
 	"concurrently":           true,
@@ -108,6 +112,10 @@ func validateDirectives(rawSQL string) error {
 
 	if m := renameWithoutArgPattern.FindStringIndex(rawSQL); m != nil {
 		return &locatedError{msg: "-- pista:renamed-from requires an argument", offset: m[0]}
+	}
+
+	if m := replacesWithoutArgPattern.FindStringIndex(rawSQL); m != nil {
+		return &locatedError{msg: "-- pista:replaces requires an argument", offset: m[0]}
 	}
 
 	if m := retypeUsingWithoutArgPattern.FindStringIndex(rawSQL); m != nil {
@@ -348,13 +356,26 @@ func normalizeUnqualifiedDirective(s string) string {
 // we scan it for the directive.
 // Returns a map from StmtLocation to the old name string.
 func extractStmtDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]string {
+	return extractArgDirectives(renameDirectivePattern, rawSQL, stmts)
+}
+
+// extractReplacesDirectives scans raw SQL for `-- pista:replaces <name>`
+// comments in each statement's leading comment region.
+// Returns a map from StmtLocation to the replaced name.
+func extractReplacesDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]string {
+	return extractArgDirectives(replacesDirectivePattern, rawSQL, stmts)
+}
+
+// extractArgDirectives returns, for each statement, the argument of the last
+// directive the pattern matches in its leading comment region.
+func extractArgDirectives(pattern *regexp.Regexp, rawSQL string, stmts []*pg_query.RawStmt) map[int32]string {
 	directives := make(map[int32]string)
 
 	for _, stmt := range stmts {
 		loc := stmt.StmtLocation
 		leading := leadingDirectiveText(stmtRegion(rawSQL, stmt))
 
-		matches := renameDirectivePattern.FindAllStringSubmatch(leading, -1)
+		matches := pattern.FindAllStringSubmatch(leading, -1)
 		if len(matches) > 0 {
 			// Use the last match (closest to the actual SQL statement)
 			renameFrom := strings.TrimSpace(matches[len(matches)-1][1])

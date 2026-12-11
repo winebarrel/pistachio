@@ -1,0 +1,12 @@
+init: |
+  CREATE TABLE public.users (id integer NOT NULL, name text NOT NULL);
+  CREATE MATERIALIZED VIEW public.user_names AS SELECT id, name FROM public.users;
+  CREATE INDEX user_names_name_idx ON public.user_names (name);
+desired: |
+  CREATE TABLE public.users (id integer NOT NULL, name text NOT NULL);
+  CREATE MATERIALIZED VIEW public.user_names AS SELECT id, name FROM public.users;
+  -- pista:replaces user_names_name_idx
+  CREATE INDEX user_names_name_id_idx ON public.user_names (name, id);
+plan: |
+  CREATE INDEX user_names_name_id_idx ON public.user_names USING btree (name, id);
+  DROP INDEX public.user_names_name_idx;

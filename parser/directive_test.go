@@ -1392,3 +1392,42 @@ CREATE TABLE public.posts (id integer NOT NULL);`
 	assert.Equal(t, []string{"rewrite", "scan", "blocks-writes"}, directives[result.Stmts[0].StmtLocation])
 	assert.Empty(t, directives[result.Stmts[1].StmtLocation])
 }
+
+func TestParseSQL_Replaces(t *testing.T) {
+	r, err := parseSQLWithPublicSchema(`CREATE TABLE public.a (id int, name text);
+-- pista:replaces "public"."Old_Idx"
+CREATE INDEX new_idx ON public.a (name);`)
+	require.NoError(t, err)
+	idx := r.Tables.Get("public.a").Indexes.Get("new_idx")
+	require.NotNil(t, idx.Replaces)
+	assert.Equal(t, "Old_Idx", *idx.Replaces)
+}
+
+func TestValidateDirectives_ReplacesWithoutArg(t *testing.T) {
+	for _, sql := range []string{
+		"-- pista:replaces\nCREATE INDEX i ON t (id);",
+		"-- pista:replaces   \nCREATE INDEX i ON t (id);",
+		"-- pista:replaces\r\nCREATE INDEX i ON t (id);",
+	} {
+		err := validateDirectives(sql)
+		require.Error(t, err, sql)
+		assert.Contains(t, err.Error(), "-- pista:replaces requires an argument")
+	}
+}
+
+func TestParseSQL_ReplacesItself(t *testing.T) {
+	_, err := parseSQLWithPublicSchema(`CREATE TABLE public.a (id int);
+-- pista:replaces idx
+CREATE INDEX idx ON public.a (id);`)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "index idx cannot replace itself")
+}
+
+func TestParseSQL_ReplacesWithRenamedFrom(t *testing.T) {
+	_, err := parseSQLWithPublicSchema(`CREATE TABLE public.a (id int);
+-- pista:renamed-from old_idx
+-- pista:replaces old_idx
+CREATE INDEX idx ON public.a (id);`)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "-- pista:replaces cannot be combined with -- pista:renamed-from")
+}

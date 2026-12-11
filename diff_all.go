@@ -26,6 +26,7 @@ type diffAllOptions struct {
 	Desired                  *desiredInput
 	DisableIndexConcurrently bool
 	ForceIndexConcurrently   bool
+	CreateIndexBeforeDrop    bool
 	BulkAlter                bool
 	NotNullViaCheck          bool
 	NotNullViaNotValid       bool
@@ -391,6 +392,10 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 		// carry the directive.
 		setConcurrentlyDirectives(filteredTables, filteredViews, true)
 		setConcurrentlyDirectives(desiredTables, desiredViews, true)
+	}
+
+	if options.CreateIndexBeforeDrop {
+		setDropAfterCreate(filteredTables, filteredViews, desiredTables)
 	}
 
 	if err := setNotNullRoute(desiredTables, options); err != nil {
@@ -1058,6 +1063,38 @@ func setConcurrentlyDirectives(
 	}
 }
 
+// setDropAfterCreate marks every current table and materialized view index so
+// that its drop, when the desired schema no longer declares it, comes after
+// the index creations on its relation. It implements
+// --create-index-before-drop.
+//
+// An index whose name a desired primary key, unique or exclusion constraint of
+// its table takes is left unmarked. Such a constraint builds an index of that
+// name, the constraint statements run before the index statements, and the
+// ADD CONSTRAINT fails while the old index still holds the name.
+func setDropAfterCreate(
+	tables *orderedmap.Map[string, *model.Table],
+	views *orderedmap.Map[string, *model.View],
+	desiredTables *orderedmap.Map[string, *model.Table],
+) {
+	for k, t := range tables.All() {
+		desired, _ := desiredTables.GetOk(k)
+		for name, idx := range t.Indexes.All() {
+			if desired != nil {
+				if con, ok := desired.Constraints.GetOk(name); ok && con.Type.IsIndexBacked() {
+					continue
+				}
+			}
+			idx.DropAfterCreate = true
+		}
+	}
+	for v := range views.Values() {
+		for idx := range v.Indexes.Values() {
+			idx.DropAfterCreate = true
+		}
+	}
+}
+
 // clearStorageParams drops the storage parameters off every table in the
 // given map, used when --manage-storage-param was not passed. Clearing both
 // sides is what leaves them unmanaged: no SET or RESET is planned, a WITH
@@ -1190,7 +1227,7 @@ func orderStatements(current, desired *schemaObjects, diffs *objectDiffs) []stri
 	createStmts = append(createStmts, tagStatements(diffs.CompositeTypes.Stmts, createPosMap)...)
 	createStmts = append(createStmts, tagStatements(diffs.Sequences.Stmts, createPosMap)...)
 	createStmts = append(createStmts, tagStatements(diffs.Routines.Stmts, createPosMap)...)
-	createStmts = append(createStmts, tagStatements(diffs.Tables.Stmts, createPosMap)...)
+	createStmts = append(createStmts, placeLateIndexDrops(tagStatements(diffs.Tables.Stmts, createPosMap), diffs.Tables.LateIndexDrops, createPosMap)...)
 
 	// Phase 2: Pre-create drops in reverse topological order.
 	// View drops must happen before table/column changes (views may depend on
@@ -1215,7 +1252,7 @@ func orderStatements(current, desired *schemaObjects, diffs *objectDiffs) []stri
 	// SQL-standard body goes with them, since PostgreSQL parses the body at
 	// creation time; its drop goes with the view drops in phase 2.
 	var viewCreateStmts []taggedStmt
-	viewCreateStmts = append(viewCreateStmts, tagStatements(diffs.Views.CreateStmts, createPosMap)...)
+	viewCreateStmts = append(viewCreateStmts, placeLateIndexDrops(tagStatements(diffs.Views.CreateStmts, createPosMap), diffs.Views.LateIndexDrops, createPosMap)...)
 	viewCreateStmts = append(viewCreateStmts, tagStatements(diffs.Routines.AtomicStmts, createPosMap)...)
 
 	// Assemble:
@@ -1329,6 +1366,21 @@ func addIndexPositions(
 	for k, v := range views.All() {
 		add(k, v.Indexes)
 	}
+}
+
+// placeLateIndexDrops gives each DROP INDEX that follows the creations the
+// position of the relation its index sits on. A DROP INDEX is otherwise
+// unplaced and sorts before every placed statement; placed, the stable sort
+// keeps it after the creations the diff put ahead of it.
+func placeLateIndexDrops(tagged []taggedStmt, late map[string]string, posMap map[string]int) []taggedStmt {
+	for i, ts := range tagged {
+		if rel, ok := late[ts.sql]; ok {
+			if pos, ok := posMap[rel]; ok {
+				tagged[i].pos = pos
+			}
+		}
+	}
+	return tagged
 }
 
 // taggedStmt pairs a SQL statement with a sort position derived from

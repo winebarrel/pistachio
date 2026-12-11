@@ -31,6 +31,7 @@ type applyTestCase struct {
 	DropPolicy               *applyDropPolicy `yaml:"drop_policy,omitempty"`
 	DisableIndexConcurrently bool             `yaml:"disable_index_concurrently,omitempty"`
 	ForceIndexConcurrently   bool             `yaml:"force_index_concurrently,omitempty"`
+	CreateIndexBeforeDrop    bool             `yaml:"create_index_before_drop,omitempty"`
 	BulkAlter                bool             `yaml:"bulk_alter,omitempty"`
 	NotNullViaCheck          bool             `yaml:"not_null_via_check,omitempty"`
 	NotNullViaNotValid       bool             `yaml:"not_null_via_not_valid,omitempty"`
@@ -150,6 +151,7 @@ func TestApply(t *testing.T) {
 				Files:                    []string{desiredFile},
 				DisableIndexConcurrently: tc.DisableIndexConcurrently,
 				ForceIndexConcurrently:   tc.ForceIndexConcurrently,
+				CreateIndexBeforeDrop:    tc.CreateIndexBeforeDrop,
 				BulkAlter:                tc.BulkAlter,
 				NotNullViaCheck:          tc.NotNullViaCheck,
 				NotNullViaNotValid:       tc.NotNullViaNotValid,
@@ -187,6 +189,7 @@ func TestApply(t *testing.T) {
 					Files:                    []string{desiredFile},
 					DisableIndexConcurrently: tc.DisableIndexConcurrently,
 					ForceIndexConcurrently:   tc.ForceIndexConcurrently,
+					CreateIndexBeforeDrop:    tc.CreateIndexBeforeDrop,
 					NotNullViaCheck:          tc.NotNullViaCheck,
 					NotNullViaNotValid:       tc.NotNullViaNotValid,
 					AssumeValidated:          tc.AssumeValidated,

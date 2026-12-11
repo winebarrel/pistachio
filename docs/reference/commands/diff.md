@@ -65,6 +65,9 @@ The [general options](index.md#general-options) apply as well.
 `--force-index-concurrently`
 :   Write `CONCURRENTLY` on every `CREATE INDEX` and `DROP INDEX`. The environment variable is `PISTA_FORCE_INDEX_CONCURRENTLY`.
 
+`--create-index-before-drop`
+:   Write the `CREATE INDEX` statements of a table or a materialized view before the `DROP INDEX` of each index that the desired schema no longer declares. The environment variable is `PISTA_CREATE_INDEX_BEFORE_DROP`.
+
 `--bulk-alter`
 :   Merge consecutive `ALTER TABLE` actions on one table into one statement. The environment variable is `PISTA_BULK_ALTER`.
 

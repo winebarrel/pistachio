@@ -382,6 +382,9 @@ type ViewDiffResult struct {
 	// another object reads, so the caller checks these against the catalog;
 	// see checkViewDependents.
 	DroppedViews []string
+	// LateIndexDrops maps each DROP INDEX in CreateStmts that has to follow
+	// the index creations to the materialized view the index sits on.
+	LateIndexDrops map[string]string
 }
 
 func DiffViews(current, desired *orderedmap.Map[string, *model.View], dc DropChecker) (*ViewDiffResult, error) {
@@ -512,6 +515,12 @@ func DiffViews(current, desired *orderedmap.Map[string, *model.View], dc DropChe
 				}
 				result.CreateStmts = append(result.CreateStmts, idxResult.Stmts...)
 				result.DisallowedDropStmts = append(result.DisallowedDropStmts, idxResult.DisallowedDropStmts...)
+				for _, stmt := range idxResult.LateDrops {
+					if result.LateIndexDrops == nil {
+						result.LateIndexDrops = map[string]string{}
+					}
+					result.LateIndexDrops[stmt] = k
+				}
 				if idxResult.HasConcurrently {
 					result.HasConcurrently = true
 				}

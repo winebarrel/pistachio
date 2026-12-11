@@ -1,0 +1,19 @@
+# The index exists only in the current file, so the flag has to mark it there.
+create_index_before_drop: true
+current: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX idx_users_name ON public.users (name);
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX idx_users_name_v2 ON public.users (name, id);
+diff: |
+  CREATE INDEX idx_users_name_v2 ON public.users USING btree (name, id);
+  DROP INDEX public.idx_users_name;

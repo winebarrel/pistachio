@@ -1,0 +1,30 @@
+# The replaced index is dropped before the column it reads, which would take
+# the index with it.
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      nickname text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX idx_users_nickname ON public.users (nickname);
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  -- pista:replaces idx_users_nickname
+  CREATE INDEX idx_users_name ON public.users (name);
+applied_sql: |
+  CREATE INDEX idx_users_name ON public.users USING btree (name);
+  DROP INDEX public.idx_users_nickname;
+  ALTER TABLE public.users DROP COLUMN nickname;
+applied: |
+  -- public.users
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX idx_users_name ON public.users USING btree (name);

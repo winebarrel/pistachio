@@ -51,6 +51,12 @@ func (b ConstraintType) IsExclusionConstraint() bool {
 	return b == 'x'
 }
 
+// IsIndexBacked reports whether the constraint builds an index of its own
+// name: a primary key, a unique or an exclusion constraint.
+func (b ConstraintType) IsIndexBacked() bool {
+	return b == 'p' || b == 'u' || b == 'x'
+}
+
 type Constraint struct {
 	OID        uint32         `json:"oid"`
 	Name       string         `json:"name"`

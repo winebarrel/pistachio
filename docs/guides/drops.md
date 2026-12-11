@@ -28,7 +28,7 @@ The types are `all`, `table`, `view`, `enum`, `domain`, `composite_type`, `seque
 
 ## What is gated
 
-Only a pure removal requires `--allow-drop`. The drop that is part of a definition change does not. A constraint or an index whose definition changes is dropped and added back, whatever the flag says, because PostgreSQL has no `ALTER` for either. The same applies to a policy whose command or permissiveness changes, or that loses a `USING` or `WITH CHECK` clause. No stored row is lost in those cases.
+Only a pure removal requires `--allow-drop`. The drop that is part of a definition change does not. A constraint or an index whose definition changes is dropped and added back, whatever the flag says, because PostgreSQL has no `ALTER` for either. The same applies to a policy whose command or permissiveness changes, or that loses a `USING` or `WITH CHECK` clause. No stored row is lost in those cases. An index that `-- pista:replaces` names is dropped whatever the flag says, too.
 
 A domain constraint has no type of its own, and is dropped either way.
 

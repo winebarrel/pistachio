@@ -711,6 +711,16 @@
             }
           ]
         },
+        "replaces": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "table": {
           "type": "string"
         },
@@ -798,6 +808,7 @@
         "schema",
         "name",
         "rename_from",
+        "replaces",
         "table",
         "definition",
         "table_space",

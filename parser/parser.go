@@ -498,6 +498,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 	routines := orderedmap.New[string, *model.Routine]()
 
 	stmtDirectives := extractStmtDirectives(sql, result.Stmts)
+	replacesDirectives := extractReplacesDirectives(sql, result.Stmts)
 	concurrentlyDirectives := extractConcurrentlyDirectives(sql, result.Stmts)
 	bulkAlterDirectives := extractBulkAlterDirectives(sql, result.Stmts)
 	ignoreDirectives := extractIgnoreDirectives(sql, result.Stmts)
@@ -727,6 +728,16 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			if renameFrom != "" {
 				unquoted := normalizeUnqualifiedDirective(renameFrom)
 				idx.RenameFrom = &unquoted
+			}
+			if replaces := replacesDirectives[rawStmt.StmtLocation]; replaces != "" {
+				if renameFrom != "" {
+					return nil, &locatedError{msg: "-- pista:replaces cannot be combined with -- pista:renamed-from", offset: int(stmtOffset)}
+				}
+				unquoted := normalizeUnqualifiedDirective(replaces)
+				if unquoted == idx.Name {
+					return nil, &locatedError{msg: "index " + model.Ident(idx.Name) + " cannot replace itself", offset: int(stmtOffset)}
+				}
+				idx.Replaces = &unquoted
 			}
 			if concurrentlyDirectives[rawStmt.StmtLocation] {
 				idx.Concurrently = true
