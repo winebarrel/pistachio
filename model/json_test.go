@@ -313,6 +313,7 @@ func TestIndex_MarshalJSON(t *testing.T) {
 		"schema": "public",
 		"name": "idx_items_name",
 		"rename_from": null,
+		"replaces": null,
 		"table": "items",
 		"definition": "CREATE INDEX idx_items_name ON public.items USING btree (name)",
 		"table_space": null,

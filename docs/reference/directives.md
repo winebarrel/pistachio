@@ -7,6 +7,7 @@ A directive that follows code or a `/* ... */` comment on the same line is an er
 | Directive | Arguments | Applies to | Purpose |
 |---|---|---|---|
 | `renamed-from` | old name (required) | tables, views, enums, enum values, domains, composite types, composite attributes, sequences, columns, constraints, foreign keys, indexes, policies, triggers | Renames the object instead of dropping and creating it. |
+| `replaces` | old index name (required) | `CREATE INDEX` | Creates the index before it drops the index it replaces. |
 | `retype-using` | expression (required) | columns | Gives the `USING` expression of a column type change. |
 | `not-null-via-check` | none | columns | Adds `NOT NULL` to an existing column through a `CHECK` constraint. |
 | `not-null-via-not-valid` | none | columns | Adds `NOT NULL` to an existing column through a `NOT NULL` constraint added `NOT VALID` (PostgreSQL 18). |
@@ -65,6 +66,24 @@ CREATE TYPE public.postal_address AS (
 ```
 
 See [Renaming objects](../guides/renaming.md) for column rename caveats.
+
+## -- pista:replaces
+
+Replaces an index with one of another name. The argument is the name of the old index, unqualified. The plan creates the new index and then drops the old one, so the table is not left without either.
+
+```sql
+-- pista:replaces idx_users_name
+CREATE INDEX idx_users_name_active ON public.users (name) WHERE deleted_at IS NULL;
+```
+
+```sql
+CREATE INDEX idx_users_name_active ON public.users USING btree (name) WHERE deleted_at IS NULL;
+DROP INDEX public.idx_users_name;
+```
+
+The old index is dropped even when `--allow-drop` does not include `index`, because the directive names it. With `-- pista:concurrently`, both statements use `CONCURRENTLY`. When the old index no longer exists and the new one does, the directive does nothing, so it can stay in the file.
+
+It is an error when the old index does not exist and the new one does not either, when the desired schema still declares the old index, when the argument is the name of the index itself, and when the statement also carries `-- pista:renamed-from`. `--create-index-before-drop` does the same reordering for every index the desired schema no longer declares, without naming them.
 
 ## -- pista:retype-using
 

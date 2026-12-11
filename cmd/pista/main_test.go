@@ -491,9 +491,9 @@ func TestRun_EngineDSQLEnvRefusesOptions(t *testing.T) {
 // apply-from takes the engine from the plan file, so its hook reads the file
 // to refuse the options that engine cannot use.
 func TestRun_ApplyFromEngineDSQLRefusesOptions(t *testing.T) {
-	dsqlPlan := writeFile(t, "dsql.json", `{"version":7,"scope":{"engine":"dsql"}}`)
-	postgresPlan := writeFile(t, "postgres.json", `{"version":7,"scope":{"engine":"postgres"}}`)
-	unknownPlan := writeFile(t, "unknown.json", `{"version":7,"scope":{"engine":"mysql"}}`)
+	dsqlPlan := writeFile(t, "dsql.json", `{"version":8,"scope":{"engine":"dsql"}}`)
+	postgresPlan := writeFile(t, "postgres.json", `{"version":8,"scope":{"engine":"postgres"}}`)
+	unknownPlan := writeFile(t, "unknown.json", `{"version":8,"scope":{"engine":"mysql"}}`)
 	tests := []struct {
 		args []string
 		err  string

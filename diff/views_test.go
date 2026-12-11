@@ -2030,3 +2030,35 @@ func TestDiffViews_TriggerRenameSourceMissing(t *testing.T) {
 	_, err := DiffViews(current, desired, allowAllDrops{})
 	require.ErrorContains(t, err, "rename source trigger v1_old not found")
 }
+
+func TestDiffViews_matviewReplacedIndexDropIsLate(t *testing.T) {
+	current := orderedmap.New[string, *model.View]()
+	cur := &model.View{
+		Schema: "public", Name: "mv", Materialized: true,
+		Definition: "SELECT 1 AS n", Indexes: orderedmap.New[string, *model.Index](),
+	}
+	cur.Indexes.Set("idx_mv_n", &model.Index{
+		Schema: "public", Name: "idx_mv_n", Table: "mv",
+		Definition: "CREATE INDEX idx_mv_n ON public.mv USING btree (n)",
+	})
+	current.Set("public.mv", cur)
+	desired := orderedmap.New[string, *model.View]()
+	des := &model.View{
+		Schema: "public", Name: "mv", Materialized: true,
+		Definition: "SELECT 1 AS n", Indexes: orderedmap.New[string, *model.Index](),
+	}
+	old := "idx_mv_n"
+	des.Indexes.Set("idx_mv_n_desc", &model.Index{
+		Schema: "public", Name: "idx_mv_n_desc", Table: "mv", Replaces: &old,
+		Definition: "CREATE INDEX idx_mv_n_desc ON public.mv USING btree (n DESC)",
+	})
+	desired.Set("public.mv", des)
+
+	result, err := DiffViews(current, desired, allowAllDrops{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"CREATE INDEX idx_mv_n_desc ON public.mv USING btree (n DESC);",
+		"DROP INDEX public.idx_mv_n;",
+	}, result.CreateStmts)
+	assert.Equal(t, map[string]string{"DROP INDEX public.idx_mv_n;": "public.mv"}, result.LateIndexDrops)
+}

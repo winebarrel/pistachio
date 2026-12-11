@@ -1,10 +1,13 @@
 package model
 
 type Index struct {
-	OID          uint32  `json:"oid"`
-	Schema       string  `json:"schema"`
-	Name         string  `json:"name"`
-	RenameFrom   *string `json:"rename_from"`
+	OID        uint32  `json:"oid"`
+	Schema     string  `json:"schema"`
+	Name       string  `json:"name"`
+	RenameFrom *string `json:"rename_from"`
+	// Replaces names the index this one replaces, from -- pista:replaces.
+	// The plan creates this index before it drops that one.
+	Replaces     *string `json:"replaces"`
 	Table        string  `json:"table"`
 	Definition   string  `json:"definition"`
 	TableSpace   *string `json:"table_space"`
@@ -14,6 +17,10 @@ type Index struct {
 	// PostgreSQL rejects a DROP of one and drops it with the parent's. Only the
 	// catalog sets it.
 	Attached bool `json:"attached"`
+	// DropAfterCreate puts the drop of this index, when the desired schema
+	// no longer declares it, after the index creations on its relation.
+	// --create-index-before-drop sets it on the current side.
+	DropAfterCreate bool `json:"-"`
 	// Invalid marks an index whose build failed or has not finished,
 	// pg_index.indisvalid false. plan and apply warn about one, since it
 	// matches its definition but does nothing. Only the catalog sets it, and

@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `-- pista:replaces <index>` on a `CREATE INDEX` creates the index and then drops the named one, which is dropped even without `--allow-drop index`. `--create-index-before-drop` puts the drop of every index the desired schema no longer declares after the index creations on its table or materialized view.
+
 ## [1.92.4] - 2026-12-09
 
 * `fmt --split` no longer takes `-n`, and no longer qualifies an unqualified name with `public`. Such an object is written to `<name>.sql`, as `dump --split --omit-schema` names it.

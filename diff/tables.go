@@ -45,8 +45,12 @@ type TableDiffResult struct {
 	// PostgreSQL 17.
 	ExpressionChangedColumns []string
 	DropStmts                []string // DROP TABLE (separate from Stmts for ordering)
-	DisallowedDropStmts      []string // DROP TABLE / DROP COLUMN / DROP CONSTRAINT (incl. FK) / DROP INDEX suppressed by DropChecker, with "-- skipped: " prefix
-	HasConcurrently          bool     // true if any index operation uses CONCURRENTLY
+	// LateIndexDrops maps each DROP INDEX in Stmts that has to follow the
+	// index creations to the table the index sits on. The DROP names the
+	// index alone, which the statement order would otherwise put first.
+	LateIndexDrops      map[string]string
+	DisallowedDropStmts []string // DROP TABLE / DROP COLUMN / DROP CONSTRAINT (incl. FK) / DROP INDEX suppressed by DropChecker, with "-- skipped: " prefix
+	HasConcurrently     bool     // true if any index operation uses CONCURRENTLY
 	// StandaloneStmts are the statements --bulk-alter must not merge.
 	StandaloneStmts map[string]bool
 	// HasNotNullViaCheck is true if a column gets NOT NULL through a CHECK.
@@ -309,6 +313,12 @@ func DiffTables(current, desired *orderedmap.Map[string, *model.Table], dc DropC
 			if tableResult.HasConcurrently {
 				result.HasConcurrently = true
 			}
+			for _, stmt := range tableResult.LateIndexDrops {
+				if result.LateIndexDrops == nil {
+					result.LateIndexDrops = map[string]string{}
+				}
+				result.LateIndexDrops[stmt] = k
+			}
 			if len(tableResult.ViaCheckSetNotNull) > 0 {
 				result.HasNotNullViaCheck = true
 			}
@@ -495,6 +505,7 @@ type tableDiffResult struct {
 	FKAddStmts            []string
 	DisallowedDropStmts   []string
 	HasConcurrently       bool
+	LateIndexDrops        []string
 	ViaCheckSetNotNull    []string
 	// ViaNotValidAdded is true if -- pista:not-null-via-not-valid adds a
 	// NOT NULL constraint.
@@ -528,6 +539,7 @@ func diffTable(current, desired *model.Table, dbName string, columns *orderedmap
 		result.Stmts = append(result.Stmts, idxResult.Stmts...)
 		result.PartitionedIndexStmts = append(result.PartitionedIndexStmts, idxResult.PartitionedStmts...)
 		result.DisallowedDropStmts = append(result.DisallowedDropStmts, idxResult.DisallowedDropStmts...)
+		result.LateIndexDrops = append(result.LateIndexDrops, idxResult.LateDrops...)
 		if idxResult.HasConcurrently {
 			result.HasConcurrently = true
 		}
@@ -645,6 +657,7 @@ func diffTable(current, desired *model.Table, dbName string, columns *orderedmap
 	result.Stmts = append(result.Stmts, usingIndexStmts...)
 	result.PartitionedIndexStmts = append(result.PartitionedIndexStmts, idxResult.PartitionedStmts...)
 	result.DisallowedDropStmts = append(result.DisallowedDropStmts, idxResult.DisallowedDropStmts...)
+	result.LateIndexDrops = append(result.LateIndexDrops, idxResult.LateDrops...)
 	if idxResult.HasConcurrently {
 		result.HasConcurrently = true
 	}
@@ -2062,6 +2075,9 @@ type diffIndexesResult struct {
 	PartitionedStmts    []string
 	DisallowedDropStmts []string
 	HasConcurrently     bool
+	// LateDrops holds the DROP INDEX statements in Stmts that follow the
+	// creations. See TableDiffResult.LateIndexDrops.
+	LateDrops []string
 }
 
 // usingIndexNames collects the index names the desired constraints take over
@@ -2093,7 +2109,18 @@ func diffIndexes(current, desired *orderedmap.Map[string, *model.Index], columns
 	}
 	result.Stmts = append(result.Stmts, renameStmts...)
 
+	replaced, err := replacedIndexes(current, desired)
+	if err != nil {
+		return nil, err
+	}
+
 	sameDef := equalIndexDefs(current, desired, columns)
+
+	// The drops that wait for the creations: an index a desired index
+	// replaces, and, under --create-index-before-drop, any index the desired
+	// schema no longer declares. An index changed under its own name is not
+	// among them, since its new definition takes the same name.
+	var lateDrops []string
 
 	// Drop removed or changed indexes. Pure removals (index absent from
 	// desired) honor the index-drop policy; definition changes still run
@@ -2121,11 +2148,17 @@ func diffIndexes(current, desired *orderedmap.Map[string, *model.Index], columns
 			if ok {
 				useConcurrently = desiredIdx.Concurrently
 			}
+			replacement, isReplaced := replaced[name]
+			if isReplaced {
+				useConcurrently = useConcurrently || replacement.Concurrently
+			}
 			stmt, err := dropIndexSQL(currentIdx.Schema, name, useConcurrently)
 			if err != nil {
 				return nil, fmt.Errorf("drop index %s: %w", model.Ident(currentIdx.Schema, name), err)
 			}
-			if !ok && !idxAllowed {
+			// The directive names the index it drops, so the drop policy
+			// does not hold it back.
+			if !ok && !idxAllowed && !isReplaced {
 				result.DisallowedDropStmts = append(result.DisallowedDropStmts, "-- skipped: "+stmt)
 				continue
 			}
@@ -2133,10 +2166,14 @@ func diffIndexes(current, desired *orderedmap.Map[string, *model.Index], columns
 			if useConcurrently && partitioned {
 				return nil, partitionedConcurrentlyError(currentIdx.Schema, name, currentIdx.Table)
 			}
-			result.Stmts = append(result.Stmts, stmt)
 			if useConcurrently {
 				result.HasConcurrently = true
 			}
+			if !ok && (isReplaced || currentIdx.DropAfterCreate) {
+				lateDrops = append(lateDrops, stmt)
+				continue
+			}
+			result.Stmts = append(result.Stmts, stmt)
 		}
 	}
 
@@ -2174,7 +2211,41 @@ func diffIndexes(current, desired *orderedmap.Map[string, *model.Index], columns
 		}
 	}
 
+	if partitioned {
+		result.PartitionedStmts = append(result.PartitionedStmts, lateDrops...)
+	} else {
+		result.Stmts = append(result.Stmts, lateDrops...)
+		result.LateDrops = lateDrops
+	}
+
 	return result, nil
+}
+
+// replacedIndexes maps each current index a desired index replaces through
+// -- pista:replaces to that desired index. An index already gone is left
+// out when its replacement exists, since the replacement has run.
+func replacedIndexes(current, desired *orderedmap.Map[string, *model.Index]) (map[string]*model.Index, error) {
+	var replaced map[string]*model.Index
+	for name, idx := range desired.All() {
+		if idx.Replaces == nil {
+			continue
+		}
+		old := *idx.Replaces
+		if desired.Has(old) {
+			return nil, fmt.Errorf("index %s replaces %s, which the desired schema still declares", model.Ident(name), model.Ident(old))
+		}
+		if !current.Has(old) {
+			if current.Has(name) {
+				continue
+			}
+			return nil, fmt.Errorf("replaced index %s not found", model.Ident(old))
+		}
+		if replaced == nil {
+			replaced = map[string]*model.Index{}
+		}
+		replaced[old] = idx
+	}
+	return replaced, nil
 }
 
 // indexCommentStmts returns the COMMENT ON INDEX the index needs to reach the
