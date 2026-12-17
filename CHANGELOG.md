@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.94.0] - 2026-12-17
 
 * `-- pista:meta key=value ...` before a table, a column or a view attaches keys and values to it. `parse` writes them in the object's new `meta` field, where lint rules can read them. Plans are unchanged. The JSON Schema is now `schema-1.5.json`.
 
@@ -1019,7 +1019,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.93.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.0...HEAD
+[1.94.0]: https://github.com/winebarrel/pistachio/compare/v1.93.0...v1.94.0
 [1.93.0]: https://github.com/winebarrel/pistachio/compare/v1.92.4...v1.93.0
 [1.92.4]: https://github.com/winebarrel/pistachio/compare/v1.92.3...v1.92.4
 [1.92.3]: https://github.com/winebarrel/pistachio/compare/v1.92.2...v1.92.3
