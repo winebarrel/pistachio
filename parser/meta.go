@@ -40,7 +40,9 @@ type metaEntry struct {
 // the key from the value. A key without an equals sign, or with nothing after
 // it, has the empty value. A value that starts with a single quote runs to the
 // closing quote, as an SQL string literal does, with a doubled quote standing
-// for one. The offset of an error is in the argument.
+// for one. An item that starts with -- starts a comment, which runs to the end
+// of the line, as the reason of -- pista:lint-ignore does. The offset of an
+// error is in the argument.
 func parseMetaArg(s string) ([]metaEntry, *locatedError) {
 	var entries []metaEntry
 	isSpace := func(i int) bool { return s[i] == ' ' || s[i] == '\t' }
@@ -50,7 +52,7 @@ func parseMetaArg(s string) ([]metaEntry, *locatedError) {
 		for i < len(s) && isSpace(i) {
 			i++
 		}
-		if i >= len(s) {
+		if i >= len(s) || strings.HasPrefix(s[i:], "--") {
 			return entries, nil
 		}
 
@@ -115,11 +117,15 @@ func scanMetaQuoted(s string, pos int) (string, int, *locatedError) {
 // other directives.
 func validateMetaDirectives(rawSQL string) error {
 	for _, m := range metaDirectivePattern.FindAllStringSubmatchIndex(rawSQL, -1) {
-		if m[2] < 0 || strings.TrimSpace(rawSQL[m[2]:m[3]]) == "" {
+		if m[2] < 0 {
 			return &locatedError{msg: "-- pista:meta requires an argument", offset: m[0]}
 		}
-		if _, err := parseMetaArg(rawSQL[m[2]:m[3]]); err != nil {
+		entries, err := parseMetaArg(rawSQL[m[2]:m[3]])
+		if err != nil {
 			return &locatedError{msg: err.msg, offset: m[2] + err.offset}
+		}
+		if len(entries) == 0 {
+			return &locatedError{msg: "-- pista:meta requires an argument", offset: m[0]}
 		}
 	}
 	return nil

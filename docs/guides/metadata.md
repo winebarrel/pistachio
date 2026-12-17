@@ -32,6 +32,13 @@ Each item is `key=value`. Every value is a string, so `30d` and `true` are kept 
 CREATE TABLE public.events (id bigint NOT NULL);
 ```
 
+A note for the reader can follow ` --`, as with `-- pista:lint-ignore`:
+
+```sql
+-- pista:meta owner=team-a -- moved from team-c in 2026
+CREATE TABLE public.orders (id bigint NOT NULL);
+```
+
 A key given twice to one object is an error. See [-- pista:meta](../reference/directives.md#-pistameta) for the full syntax.
 
 
