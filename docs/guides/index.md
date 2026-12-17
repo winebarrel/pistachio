@@ -7,6 +7,7 @@ Each guide covers one task. [Commands](../reference/commands/index.md) lists eve
 - [Working with multiple schemas](multiple-schemas.md): targeting a schema other than `public`, files without schema names, mapping names.
 - [Renaming objects](renaming.md): a rename instead of a drop and a create.
 - [Running arbitrary SQL](executing-sql.md): statements that pistachio does not manage, run before or after the DDL.
+- [Attaching metadata](metadata.md): keys and values on tables, columns and views, for `pista parse` and lint rules.
 
 ## Running plan and apply
 

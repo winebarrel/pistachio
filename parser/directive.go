@@ -75,6 +75,7 @@ var knownDirectives = map[string]bool{
 	"backfill":               true,
 	"lint-ignore":            true,
 	"refuse-hazard":          true,
+	"meta":                   true,
 }
 
 // RefuseHazardKinds are the kinds -- pista:refuse-hazard takes, the ones
@@ -146,7 +147,11 @@ func validateDirectives(rawSQL string) error {
 		return &locatedError{msg: "-- pista:ignore does not accept arguments", offset: m[0]}
 	}
 
-	return validateRefuseHazardDirectives(rawSQL)
+	if err := validateRefuseHazardDirectives(rawSQL); err != nil {
+		return err
+	}
+
+	return validateMetaDirectives(rawSQL)
 }
 
 // validateRefuseHazardDirectives rejects a -- pista:refuse-hazard that names

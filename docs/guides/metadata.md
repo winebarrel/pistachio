@@ -1,0 +1,105 @@
+# Attaching metadata
+
+`-- pista:meta` attaches keys and values to a table, a column or a view. pistachio itself does not use them. `plan` and `apply` ignore them, and no DDL depends on them. [`pista parse`](../reference/commands/parse.md) writes them in its JSON, and [lint rules](linting.md) can read them there. Typical uses are the team that owns a table, whether a column holds personal data, and how long rows are kept.
+
+
+## Writing metadata
+
+Write the directive on the line before the object, as with the other directives:
+
+```sql
+-- pista:meta owner=team-a retention=30d
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    -- pista:meta pii
+    email text NOT NULL,
+    -- pista:meta pii note='shown on the profile page'
+    display_name text NOT NULL
+);
+
+-- pista:meta owner=team-b
+CREATE MATERIALIZED VIEW public.daily_signups AS
+SELECT date_trunc('day', created_at) AS day, count(*) FROM public.users GROUP BY 1;
+```
+
+The directive applies to a table before `CREATE TABLE`, to a column before its definition inside `CREATE TABLE`, and to a view before `CREATE VIEW` or `CREATE MATERIALIZED VIEW`. Before any other statement, it has no effect.
+
+Each item is `key=value`. Every value is a string, so `30d` and `true` are kept as written. An item with no value, such as `pii` above, has the empty string as its value. A value with spaces is written in single quotes, as an SQL string literal. Several directive lines before one object add up, so a long list can be split:
+
+```sql
+-- pista:meta owner=team-a
+-- pista:meta retention=30d
+CREATE TABLE public.events (id bigint NOT NULL);
+```
+
+A key given twice to one object is an error. See [-- pista:meta](../reference/directives.md#-pistameta) for the full syntax.
+
+
+## Reading metadata
+
+`pista parse` writes the keys and values in the `meta` field of each table, column and view:
+
+```bash
+pista parse schema.sql | jq '.tables["public.users"].meta'
+```
+
+```json
+{
+  "owner": "team-a",
+  "retention": "30d"
+}
+```
+
+Columns are in the table's `columns` list:
+
+```bash
+pista parse schema.sql | jq '.tables["public.users"].columns[] | select(.meta | has("pii")) | .name'
+```
+
+```
+"email"
+"display_name"
+```
+
+An object without the directive has an empty `meta`. The keys of `meta` are sorted by name, not kept in the order they were written.
+
+The metadata exists only in the schema files. A database does not store it, so `pista dump --json` writes an empty `meta` for every object, and `pista dump` does not write the directive.
+
+
+## Checking metadata with lint
+
+A lint rule reads `meta` like any other field. These rules require every table to name its owner, and every column marked `pii` to have a comment:
+
+```yaml
+rules:
+  - name: require-owner
+    on: table
+    assert: '"owner" in table.meta'
+    message: the table has no owner
+
+  - name: pii-needs-comment
+    on: column
+    when: '"pii" in column.meta'
+    assert: column.comment != null
+    message: a pii column needs a comment
+```
+
+Against the schema at the top of this page, the second rule reports the two columns:
+
+```
+schema.sql:5:5: column public.users.email: pii-needs-comment: a pii column needs a comment
+schema.sql:7:5: column public.users.display_name: pii-needs-comment: a pii column needs a comment
+```
+
+A rule can also compare a value. This one allows only known teams:
+
+```yaml
+rules:
+  - name: known-owner
+    on: table
+    when: '"owner" in table.meta'
+    assert: table.meta.owner in ["team-a", "team-b"]
+    message: the owner is not a known team
+```
+
+Lint rules check tables, columns, indexes and foreign keys. The metadata of a view is in `doc.views`, which every rule can read. See [Linting schema files](linting.md) for how to write and run rules.

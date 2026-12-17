@@ -74,6 +74,7 @@ nav:
           - guides/multiple-schemas.md
           - guides/renaming.md
           - guides/executing-sql.md
+          - guides/metadata.md
       - Running plan and apply:
           - guides/drops.md
           - guides/filtering.md

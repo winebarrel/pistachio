@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://winebarrel.github.io/pistachio/json/schema-1.4.json",
+  "$id": "https://winebarrel.github.io/pistachio/json/schema-1.5.json",
   "$defs": {
     "Column": {
       "properties": {
@@ -116,6 +116,12 @@
         },
         "is_array": {
           "type": "boolean"
+        },
+        "meta": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "additionalProperties": false,
@@ -138,7 +144,8 @@
         "compression",
         "comment",
         "base_type",
-        "is_array"
+        "is_array",
+        "meta"
       ]
     },
     "CompositeAttribute": {
@@ -1346,6 +1353,12 @@
               "type": "null"
             }
           ]
+        },
+        "meta": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "additionalProperties": false,
@@ -1372,7 +1385,8 @@
         "indexes",
         "policies",
         "triggers",
-        "comment"
+        "comment",
+        "meta"
       ]
     },
     "Trigger": {
@@ -1525,6 +1539,12 @@
         },
         "ignore": {
           "type": "boolean"
+        },
+        "meta": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         }
       },
       "additionalProperties": false,
@@ -1542,7 +1562,8 @@
         "triggers",
         "comment",
         "column_comments",
-        "ignore"
+        "ignore",
+        "meta"
       ]
     }
   },
