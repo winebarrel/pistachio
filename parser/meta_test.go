@@ -27,6 +27,13 @@ func TestParseMetaArg(t *testing.T) {
 		{"empty quoted value", "a=''", []metaEntry{{"a", "", 0}}},
 		{"quoted value at the end", "a='x'", []metaEntry{{"a", "x", 0}}},
 		{"key characters", "A-z_0.9=v", []metaEntry{{"A-z_0.9", "v", 0}}},
+		{"trailing comment", "owner=team-a -- managed by the data team", []metaEntry{{"owner", "team-a", 0}}},
+		{"comment with no text", "a=1 --", []metaEntry{{"a", "1", 0}}},
+		{"comment right after the dashes", "a=1 --note b=2", []metaEntry{{"a", "1", 0}}},
+		{"comment after a quoted value", "a='x' -- note", []metaEntry{{"a", "x", 0}}},
+		{"dashes in a quoted value", "a='x -- y'", []metaEntry{{"a", "x -- y", 0}}},
+		{"dashes in a bare value", "a=x--y b=--", []metaEntry{{"a", "x--y", 0}, {"b", "--", 7}}},
+		{"key with one dash", "-a=1", []metaEntry{{"-a", "1", 0}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -70,6 +77,11 @@ func TestValidateDirectives_Meta(t *testing.T) {
 	assert.Equal(t, "-- pista:meta requires an argument", err.Error())
 
 	err = validateDirectives("-- pista:meta   \nCREATE TABLE t (id int);")
+	require.Error(t, err)
+	assert.Equal(t, "-- pista:meta requires an argument", err.Error())
+
+	// A comment alone is no argument.
+	err = validateDirectives("-- pista:meta -- note\nCREATE TABLE t (id int);")
 	require.Error(t, err)
 	assert.Equal(t, "-- pista:meta requires an argument", err.Error())
 

@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* In `-- pista:meta`, an item that starts with `--` begins a comment that runs to the end of the line. `-- pista:meta owner=team-a -- note` used to give the keys `--` and `note` as well, each with the empty value.
+
 ## [1.94.0] - 2026-12-17
 
 * `-- pista:meta key=value ...` before a table, a column or a view attaches keys and values to it. `parse` writes them in the object's new `meta` field, where lint rules can read them. Plans are unchanged. The JSON Schema is now `schema-1.5.json`.
