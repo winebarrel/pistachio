@@ -418,3 +418,34 @@ ALTER TABLE public.t ADD UNIQUE USING INDEX t_a_idx;`)
 
 	assert.True(t, doc.Tables.Get("public.t").Constraints.Get("t_a_idx").AutoNamed)
 }
+
+// -- pista:meta goes to the table, the column or the view it is written
+// before.
+func TestNew_Meta(t *testing.T) {
+	doc := newDocument(t, `
+-- pista:meta owner=team-a
+CREATE TABLE t (
+    -- pista:meta pii=true
+    a text,
+    b text
+);
+
+-- pista:meta kind=report
+CREATE VIEW v AS SELECT a FROM t;
+
+-- pista:meta kind=cache
+CREATE MATERIALIZED VIEW mv AS SELECT b FROM t;
+
+CREATE VIEW plain AS SELECT 1;
+`)
+
+	table := doc.Tables.Get("public.t")
+	assert.Equal(t, map[string]string{"owner": "team-a"}, table.Meta)
+	columns := columnsByName(table)
+	assert.Equal(t, map[string]string{"pii": "true"}, columns["a"].Meta)
+	assert.Nil(t, columns["b"].Meta)
+
+	assert.Equal(t, map[string]string{"kind": "report"}, doc.Views.Get("public.v").Meta)
+	assert.Equal(t, map[string]string{"kind": "cache"}, doc.Views.Get("public.mv").Meta)
+	assert.Nil(t, doc.Views.Get("public.plain").Meta)
+}

@@ -19,6 +19,7 @@ A directive that follows code or a `/* ... */` comment on the same line is an er
 | `ignore` | none | tables, views, enums, domains, composite types, sequences, routines | Leaves the object unmanaged. |
 | `lint-ignore` | rule names (optional; none means every rule), then ` --` and a reason (optional) | tables, columns, indexes, foreign keys | Turns lint rules off for the object. |
 | `refuse-hazard` | kinds (required) | `CREATE TABLE` | Refuses the plan if it contains a statement of one of the kinds on the table. |
+| `meta` | keys and values (required) | tables, columns, views, materialized views | Attaches keys and values to the object in the `pista parse` document. |
 
 ## -- pista:renamed-from
 
@@ -375,3 +376,33 @@ pista: error: 1 statement refused by -- pista:refuse-hazard
 ```
 
 An unknown kind is an error. The directive cannot be used with `--engine dsql`. `pista parse` does not write it.
+
+## -- pista:meta
+
+Attaches keys and values to an object. `pista parse` writes them in the object's `meta` field, and lint rules can read them there. The directive has no effect on `plan` or `apply`.
+
+It applies to:
+
+- the table, before `CREATE TABLE`
+- the column, before a column definition inside `CREATE TABLE`
+- the view, before `CREATE VIEW` or `CREATE MATERIALIZED VIEW`
+
+```sql
+-- pista:meta owner=team-a retention=30d
+-- pista:meta note='contains e-mail addresses'
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    -- pista:meta pii
+    email text NOT NULL
+);
+```
+
+```json
+"meta": {"note": "contains e-mail addresses", "owner": "team-a", "retention": "30d"}
+```
+
+The argument is a list of items separated by spaces. The first `=` of an item separates the key from the value, so the value may contain `=`. An item without `=`, or with nothing after it, has the empty value. A value is any text up to the next space, including quotes and non-ASCII characters. A value that starts with `'` is read as an SQL string literal: it runs to the closing quote, and `''` stands for one quote. Write a value with spaces this way. A space or the end of the line must follow the closing quote.
+
+A key consists of ASCII letters, digits, `_`, `.` and `-`. Every value is a string. Several directive lines before one object add up. A key given twice to one object is an error.
+
+The `meta` field of an object without the directive is an empty object. A database has no such keys, so `dump --json` always writes an empty object. See [Attaching metadata](../guides/metadata.md) for examples.

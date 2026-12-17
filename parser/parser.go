@@ -45,6 +45,10 @@ type ParseResult struct {
 	// without a name, which pistachio names the way PostgreSQL would. Like
 	// LintIgnores, it is kept out of the model.
 	AutoNamed map[AutoNamedObject]bool `json:"-"`
+	// Meta holds the keys and values of -- pista:meta, by the table, view or
+	// column it is written before. Like LintIgnores, it is kept out of the
+	// model: it means nothing to plan or apply.
+	Meta map[MetaObject]map[string]string `json:"-"`
 }
 
 // AutoNamedObject names an index or a constraint in AutoNamed. Table is the
@@ -504,6 +508,11 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 	ignoreDirectives := extractIgnoreDirectives(sql, result.Stmts)
 	lintIgnoreDirectives := extractLintIgnoreDirectives(sql, result.Stmts)
 	refuseHazardDirectives := extractRefuseHazardDirectives(sql, result.Stmts)
+	metaDirectives, err := extractMetaDirectives(sql, result.Stmts)
+	if err != nil {
+		return nil, err
+	}
+	meta := map[MetaObject]map[string]string{}
 	lintIgnores := map[LintTarget][]string{}
 	var lintIgnoreList []LintIgnoreDirective
 	addLintIgnores := func(targets []LintTarget, rules []string) {
@@ -671,6 +680,14 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			addLintIgnores([]LintTarget{{Kind: LintTable, Table: table.FQTN()}}, lintIgnore)
 			addCreateTablePositions(addPosition, node.GetCreateStmt(), table, stmtOffset)
 			addInlineLintIgnores(addLintIgnores, node.GetCreateStmt(), table, extractInlineLintIgnores(rawStmtSQL, rawStmt.StmtLocation))
+			if m := metaDirectives[rawStmt.StmtLocation]; m != nil {
+				meta[MetaObject{Name: table.FQTN()}] = m
+			}
+			inlineMeta, err := extractInlineMeta(rawStmtSQL, rawStmt.StmtLocation)
+			if err != nil {
+				return nil, err
+			}
+			addInlineMeta(meta, node.GetCreateStmt(), table.FQTN(), inlineMeta)
 
 			table.Ignore = ignore
 			if !table.Ignore {
@@ -692,6 +709,9 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 				view.RenameFrom = &qualified
 			}
 			view.Ignore = ignore
+			if m := metaDirectives[rawStmt.StmtLocation]; m != nil {
+				meta[MetaObject{View: true, Name: view.FQVN()}] = m
+			}
 			if err := setUnique(views, view.FQVN(), "view", view, "", stmtOffset); err != nil {
 				return nil, err
 			}
@@ -712,6 +732,9 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 				view.RenameFrom = &qualified
 			}
 			view.Ignore = ignore
+			if m := metaDirectives[rawStmt.StmtLocation]; m != nil {
+				meta[MetaObject{View: true, Name: view.FQVN()}] = m
+			}
 			if err := setUnique(views, view.FQVN(), "materialized view", view, "", stmtOffset); err != nil {
 				return nil, err
 			}
@@ -955,7 +978,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 		return nil, err
 	}
 
-	parsed := &ParseResult{Tables: tables, Views: views, Enums: enums, Domains: domains, CompositeTypes: compositeTypes, Sequences: sequences, Routines: routines, ExecuteStmts: executeStmts, LintIgnores: lintIgnores, LintIgnoreDirectives: lintIgnoreList, Positions: positions, AutoNamed: autoNamed}
+	parsed := &ParseResult{Tables: tables, Views: views, Enums: enums, Domains: domains, CompositeTypes: compositeTypes, Sequences: sequences, Routines: routines, ExecuteStmts: executeStmts, LintIgnores: lintIgnores, LintIgnoreDirectives: lintIgnoreList, Positions: positions, AutoNamed: autoNamed, Meta: meta}
 
 	if err := validateNamespaces(parsed); err != nil {
 		return nil, err

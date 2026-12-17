@@ -90,20 +90,23 @@ func TestParse_Run_WritesEveryField(t *testing.T) {
 		"table_space", "storage_params", "unlogged", "partitioned",
 		"partition_def", "partition_of", "partition_bound", "row_security",
 		"force_row_security", "columns", "constraints", "foreign_keys",
-		"indexes", "policies", "triggers", "comment",
+		"indexes", "policies", "triggers", "comment", "meta",
 	} {
 		assert.Contains(t, table, key)
 	}
+	// A table with no -- pista:meta has an empty object, not null.
+	assert.Equal(t, map[string]any{}, table["meta"])
 
 	col := table["columns"].([]any)[0].(map[string]any)
 	for _, key := range []string{
 		"name", "rename_from", "type", "serial_sequence", "not_null",
 		"not_null_name", "default", "identity", "identity_sequence",
 		"generated", "collation", "storage_type", "type_storage",
-		"compression", "comment", "base_type", "is_array",
+		"compression", "comment", "base_type", "is_array", "meta",
 	} {
 		assert.Contains(t, col, key)
 	}
+	assert.Equal(t, map[string]any{}, col["meta"])
 
 	// The top level carries every object kind, and the execute statements.
 	for _, key := range []string{
@@ -182,6 +185,9 @@ create table items (id integer);
 -- pista:ignore
 create table legacy (id integer);
 
+-- pista:meta owner=team-a note='a b'
+create view item_ids as select id from items;
+
 -- pista:execute select 1
 update items set id = id;
 `)
@@ -199,6 +205,9 @@ update items set id = id;
 
 	legacy := tables["public.legacy"].(map[string]any)
 	assert.Equal(t, true, legacy["ignore"])
+
+	view := result["views"].(map[string]any)["public.item_ids"].(map[string]any)
+	assert.Equal(t, map[string]any{"owner": "team-a", "note": "a b"}, view["meta"])
 
 	stmts := result["execute_stmts"].([]any)
 	require.Len(t, stmts, 1)

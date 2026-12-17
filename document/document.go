@@ -27,28 +27,34 @@ type Document struct {
 
 // Table is a table with its columns, constraints, indexes and foreign keys
 // replaced by the types of this package. Columns is an array in the column
-// order, as the model writes it.
+// order, as the model writes it. Meta holds the keys and values of
+// -- pista:meta. The catalog has none, so it is empty in a document built from
+// the catalog.
 type Table struct {
 	*model.Table
 	Columns     []*Column                            `json:"columns"`
 	Constraints *orderedmap.Map[string, *Constraint] `json:"constraints"`
 	Indexes     *orderedmap.Map[string, *Index]      `json:"indexes"`
 	ForeignKeys *orderedmap.Map[string, *ForeignKey] `json:"foreign_keys"`
+	Meta        map[string]string                    `json:"meta"`
 }
 
-// View is a view with its indexes replaced by the type of this package.
+// View is a view with its indexes replaced by the type of this package. Meta
+// is as in Table.
 type View struct {
 	*model.View
 	Indexes *orderedmap.Map[string, *Index] `json:"indexes"`
+	Meta    map[string]string               `json:"meta"`
 }
 
 // Column adds BaseType, the column type without its modifier and array
 // marker, with a domain replaced by the type it is based on and a serial type
-// by its integer type. IsArray reports an array type.
+// by its integer type. IsArray reports an array type. Meta is as in Table.
 type Column struct {
 	*model.Column
-	BaseType string `json:"base_type"`
-	IsArray  bool   `json:"is_array"`
+	BaseType string            `json:"base_type"`
+	IsArray  bool              `json:"is_array"`
+	Meta     map[string]string `json:"meta"`
 }
 
 // Constraint adds AutoNamed, which reports a constraint that the files
@@ -87,7 +93,7 @@ type ForeignKey struct {
 	AutoNamed  bool     `json:"auto_named"`
 }
 
-// New builds the document for a parse result. Apart from AutoNamed, it reads
+// New builds the document for a parse result. Apart from AutoNamed and Meta, it reads
 // only the model, so a document built from the catalog gets the same values
 // as one built from files.
 //
@@ -111,23 +117,24 @@ func New(r *parser.ParseResult, schemas []string) *Document {
 	if r.Tables != nil {
 		doc.Tables = orderedmap.New[string, *Table]()
 		for key, t := range r.Tables.All() {
-			doc.Tables.Set(key, newTable(t, domains, schemas, r.AutoNamed))
+			doc.Tables.Set(key, newTable(t, domains, schemas, r))
 		}
 	}
 
 	if r.Views != nil {
 		doc.Views = orderedmap.New[string, *View]()
 		for key, v := range r.Views.All() {
-			doc.Views.Set(key, &View{View: v, Indexes: newIndexes(v.Indexes, key, r.AutoNamed)})
+			doc.Views.Set(key, &View{View: v, Indexes: newIndexes(v.Indexes, key, r.AutoNamed), Meta: r.Meta[parser.MetaObject{View: true, Name: v.FQVN()}]})
 		}
 	}
 
 	return doc
 }
 
-func newTable(t *model.Table, domains *orderedmap.Map[string, *model.Domain], schemas []string, autoNamed map[parser.AutoNamedObject]bool) *Table {
+func newTable(t *model.Table, domains *orderedmap.Map[string, *model.Domain], schemas []string, r *parser.ParseResult) *Table {
 	fqtn := t.FQTN()
-	table := &Table{Table: t, Indexes: newIndexes(t.Indexes, fqtn, autoNamed)}
+	autoNamed := r.AutoNamed
+	table := &Table{Table: t, Indexes: newIndexes(t.Indexes, fqtn, autoNamed), Meta: r.Meta[parser.MetaObject{Name: fqtn}]}
 
 	if t.Constraints != nil {
 		table.Constraints = orderedmap.New[string, *Constraint]()
@@ -139,7 +146,7 @@ func newTable(t *model.Table, domains *orderedmap.Map[string, *model.Domain], sc
 	if t.Columns != nil {
 		table.Columns = []*Column{}
 		for col := range t.Columns.Values() {
-			c := &Column{Column: col}
+			c := &Column{Column: col, Meta: r.Meta[parser.MetaObject{Name: fqtn, Column: col.Name}]}
 			c.BaseType, c.IsArray = baseType(col.TypeName, domains, schemas)
 			table.Columns = append(table.Columns, c)
 		}

@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `-- pista:meta key=value ...` before a table, a column or a view attaches keys and values to it. `parse` writes them in the object's new `meta` field, where lint rules can read them. Plans are unchanged. The JSON Schema is now `schema-1.5.json`.
+
 ## [1.93.0] - 2026-12-11
 
 * `-- pista:replaces <index>` on a `CREATE INDEX` creates the index and then drops the named one, which is dropped even without `--allow-drop index`. `--create-index-before-drop` puts the drop of every index the desired schema no longer declares after the index creations on its table or materialized view.
