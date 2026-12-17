@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.94.1] - 2026-12-18
 
 * In `-- pista:meta`, an item that starts with `--` begins a comment that runs to the end of the line. `-- pista:meta owner=team-a -- note` used to give the keys `--` and `note` as well, each with the empty value.
 
@@ -1023,7 +1023,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.1...HEAD
+[1.94.1]: https://github.com/winebarrel/pistachio/compare/v1.94.0...v1.94.1
 [1.94.0]: https://github.com/winebarrel/pistachio/compare/v1.93.0...v1.94.0
 [1.93.0]: https://github.com/winebarrel/pistachio/compare/v1.92.4...v1.93.0
 [1.92.4]: https://github.com/winebarrel/pistachio/compare/v1.92.3...v1.92.4
