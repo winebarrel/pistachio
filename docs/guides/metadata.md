@@ -44,7 +44,56 @@ A key given twice to one object is an error. See [-- pista:meta](../reference/di
 
 ## Reading metadata
 
-`pista parse` writes the keys and values in the `meta` field of each table, column and view:
+`pista parse` writes the keys and values in the `meta` field of each table, column and view. For the schema at the top of this page, the output is as follows, with most other fields left out:
+
+```json
+{
+  "tables": {
+    "public.users": {
+      "schema": "public",
+      "name": "users",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "meta": {}
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "meta": {
+            "pii": ""
+          }
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "meta": {
+            "note": "shown on the profile page",
+            "pii": ""
+          }
+        }
+      ],
+      "meta": {
+        "owner": "team-a",
+        "retention": "30d"
+      }
+    }
+  },
+  "views": {
+    "public.daily_signups": {
+      "schema": "public",
+      "name": "daily_signups",
+      "materialized": true,
+      "meta": {
+        "owner": "team-b"
+      }
+    }
+  }
+}
+```
+
+Tables and views are keyed by their qualified names, so a jq filter can pick out one object:
 
 ```bash
 pista parse schema.sql | jq '.tables["public.users"].meta'
