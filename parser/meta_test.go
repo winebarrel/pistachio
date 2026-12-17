@@ -20,7 +20,7 @@ func TestParseMetaArg(t *testing.T) {
 		{"equals in the value", "expr=a=b", []metaEntry{{"expr", "a=b", 0}}},
 		{"key alone", "pii", []metaEntry{{"pii", "", 0}}},
 		{"key and equals", "pii=", []metaEntry{{"pii", "", 0}}},
-		{"non-ASCII value", "note=メールを含む", []metaEntry{{"note", "メールを含む", 0}}},
+		{"non-ASCII value", "note=\u30e1\u30fc\u30eb", []metaEntry{{"note", "\u30e1\u30fc\u30eb", 0}}},
 		{"quotes inside a bare value", `a=x'y"z`, []metaEntry{{"a", `x'y"z`, 0}}},
 		{"quoted value", "note='a b' c=d", []metaEntry{{"note", "a b", 0}, {"c", "d", 11}}},
 		{"doubled quote", "memo='It''s ok'", []metaEntry{{"memo", "It's ok", 0}}},
@@ -46,7 +46,7 @@ func TestParseMetaArg_Error(t *testing.T) {
 	}{
 		{"no key", "a=1 =x", "-- pista:meta: missing key before =", 4},
 		{"invalid key", "a=1 own:er=x", "-- pista:meta: invalid key own:er (letters, digits, _, . and - only)", 4},
-		{"non-ASCII key", "名前=x", "-- pista:meta: invalid key 名前 (letters, digits, _, . and - only)", 0},
+		{"non-ASCII key", "\u540d\u524d=x", "-- pista:meta: invalid key \u540d\u524d (letters, digits, _, . and - only)", 0},
 		{"quote in the key", "'a'=x", "-- pista:meta: invalid key 'a' (letters, digits, _, . and - only)", 0},
 		{"unterminated quote", "a=1 note='a b", "-- pista:meta: unterminated quoted value", 9},
 		{"text after the closing quote", "note='a'b", "-- pista:meta: a space must follow the closing quote", 8},
@@ -94,8 +94,9 @@ func TestValidateDirectives_Meta(t *testing.T) {
 }
 
 func TestParseSQL_Meta(t *testing.T) {
+	mail := "\u30e1\u30fc\u30eb"
 	result, err := parseSQLWithPublicSchema(`
--- pista:meta owner=team-a note='メールを 含む'
+-- pista:meta owner=team-a note='` + mail + ` x'
 -- pista:meta pii
 CREATE TABLE users (
     id bigint NOT NULL,
@@ -121,7 +122,7 @@ CREATE TABLE plain (id int);
 	require.NoError(t, err)
 
 	assert.Equal(t, map[MetaObject]map[string]string{
-		{Name: "public.users"}:                  {"owner": "team-a", "note": "メールを 含む", "pii": ""},
+		{Name: "public.users"}:                  {"owner": "team-a", "note": mail + " x", "pii": ""},
 		{Name: "public.users", Column: "email"}: {"pii": "true"},
 		{View: true, Name: "public.user_names"}: {"kind": "report"},
 		{View: true, Name: "public.user_count"}: {"kind": "cache"},
