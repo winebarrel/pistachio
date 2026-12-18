@@ -21,7 +21,7 @@ Each line has the file, line and column of the object, the object, the rule name
 
 ## Using the rules in the repository
 
-The repository has two sets of rules in [`rules/`](https://github.com/winebarrel/pistachio/tree/main/rules):
+The repository has three sets of rules in [`rules/`](https://github.com/winebarrel/pistachio/tree/main/rules):
 
 [`rules/pgwiki/`](https://github.com/winebarrel/pistachio/tree/main/rules/pgwiki)
 :   Rules for keys, indexes, types and names. The type rules follow the PostgreSQL wiki page [Don't Do This](https://wiki.postgresql.org/wiki/Don't_Do_This).
@@ -29,7 +29,10 @@ The repository has two sets of rules in [`rules/`](https://github.com/winebarrel
 [`rules/gitlab/`](https://github.com/winebarrel/pistachio/tree/main/rules/gitlab)
 :   Rules from the [GitLab database guidelines](https://docs.gitlab.com/development/database/), for names, foreign keys and types.
 
-You can use both sets. Their rule names do not overlap, but some file names do, so copy each set into its own directory.
+[`rules/meta/`](https://github.com/winebarrel/pistachio/tree/main/rules/meta)
+:   Rules for the keys and values of [`-- pista:meta`](metadata.md): the owner of a table or a view, personal data, and how long rows are kept.
+
+You can use the sets together. Their rule names do not overlap, but some file names do, so copy each set into its own directory.
 
 `rules/pgwiki/` has these rules:
 
@@ -67,13 +70,24 @@ You can use both sets. Their rule names do not overlap, but some file names do, 
 | `types.yml` | `text-needs-limit` | A `text` column has a check constraint with `char_length(<column>) <=`. Arrays and domains are skipped. |
 | | `no-enum-type` | No column uses an enum type. |
 
+`rules/meta/` has these rules. They assume the keys `owner` and `retention` on tables, `owner` on views, `pii` on columns, and `note` on any of them:
+
+| File | Rule | Checks |
+|---|---|---|
+| `keys.yml` | `known-table-key`, `known-column-key`, `known-view-key` | Every meta key of a table, a column or a view is on the list in the rule. |
+| | `retention-format` | `retention` is a number followed by `d`, `w`, `m` or `y`, such as `30d`. |
+| `owner.yml` | `require-owner` | Every table has `owner`. A partition is skipped, since it belongs to its partitioned table. |
+| | `require-view-owner` | Every view and materialized view has `owner`. |
+| `pii.yml` | `pii-needs-comment` | A column with `pii` has a comment. |
+| | `pii-needs-retention` | A table with a `pii` column has `retention`. |
+
 The naming rules in `rules/gitlab/` skip objects that have no name in the file. To require names, use the `named-*` rules in `rules/pgwiki/naming.yml`. `rules/gitlab/README.md` lists the parts of the guidelines that the rules do not check.
 
 To use them:
 
 1. Copy the files you want into a directory of your repository, such as `lint/`. Download them from GitHub, or copy them from a clone of pistachio.
 2. Delete the rules you do not want, and change the others to fit your schema.
-3. Run `pista lint -r lint/ schema/*.sql`, locally and in CI. To use both sets, pass both directories: `pista lint -r lint/pgwiki/,lint/gitlab/ schema/*.sql`.
+3. Run `pista lint -r lint/ schema/*.sql`, locally and in CI. To use several sets, pass each directory: `pista lint -r lint/pgwiki/,lint/gitlab/ schema/*.sql`.
 
 pistachio does not read rules from a URL. Your copy changes only when you change it, so a new release of pistachio never makes your check fail.
 
