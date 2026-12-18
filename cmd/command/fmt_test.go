@@ -517,6 +517,12 @@ func TestFmt_Run_StdinReadError(t *testing.T) {
 	assert.Empty(t, buf.String())
 }
 
+// A failed write of the formatted SQL, such as to a closed pipe, is an error.
+func TestFmt_Run_StdinWriteError(t *testing.T) {
+	err := (&command.Fmt{Files: []string{"-"}, Stdin: strings.NewReader(unformattedSQL)}).Run(errWriter{})
+	require.ErrorContains(t, err, "broken pipe")
+}
+
 func TestFmt_Run_StdinErrors(t *testing.T) {
 	path := writeSQLFile(t, "schema.sql", formattedSQL)
 
