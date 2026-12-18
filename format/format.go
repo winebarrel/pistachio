@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	pg_query "github.com/pganalyze/pg_query_go/v18"
 	"github.com/winebarrel/pistachio/internal/pgast"
@@ -633,8 +634,7 @@ type parenFrame struct {
 	content  string
 }
 
-// render returns the text and where each token of a definition list landed in
-// it.
+// render returns the text and where each token landed in it.
 func render(toks []*token, l *layout) (string, []place) {
 	places := make([]place, len(toks))
 	var lines []string
@@ -646,10 +646,24 @@ func render(toks []*token, l *layout) (string, []place) {
 	lineIndent := ""
 	var stack []parenFrame
 
+	// col is the width of the line so far. It is added up as the text is
+	// written, since measuring the line at every token would be quadratic in
+	// its length.
+	col := 0
+	write := func(s string) {
+		cur.WriteString(s)
+		if nl := strings.LastIndex(s, "\n"); nl >= 0 {
+			col = 0
+			s = s[nl+1:]
+		}
+		col += utf8.RuneCountInString(s)
+	}
+
 	flush := func() {
 		if started {
 			lines = append(lines, strings.TrimRight(cur.String(), " \t"))
 			cur.Reset()
+			col = 0
 			started = false
 		}
 	}
@@ -659,7 +673,7 @@ func render(toks []*token, l *layout) (string, []place) {
 		if blank {
 			lines = append(lines, "")
 		}
-		cur.WriteString(indent)
+		write(indent)
 		lineIndent = indent
 		started = true
 	}
@@ -701,12 +715,7 @@ func render(toks []*token, l *layout) (string, []place) {
 
 	for i, t := range toks {
 		r := l.regions[i]
-		// Only a definition list is aligned, and its lines are short. Measuring
-		// every token would be quadratic in the length of any other line.
-		prevEnd := 0
-		if r != nil {
-			prevEnd = column(cur.String())
-		}
+		prevEnd := col
 		inList := r != nil && i > r.open && i <= r.close
 		listElem := inList && l.depth[i] == l.depth[r.open]+1
 		// owed marks the comma that still owes the break its element ends
@@ -735,7 +744,7 @@ func render(toks []*token, l *layout) (string, []place) {
 				newline(indentFor(i, t), t.nl >= 2)
 				pending = false
 			} else if needsSpace(prev, t, l.body[i-1], l.body[i]) {
-				cur.WriteString(" ")
+				write(" ")
 			}
 
 		case tailIndent != nil && t.orig != ";" && (!t.isComment() || t.nl > 0):
@@ -747,17 +756,15 @@ func render(toks []*token, l *layout) (string, []place) {
 				newline(indentFor(i, t), t.nl >= 2)
 				pending = false
 			} else if needsSpace(prev, t, l.body[i-1], l.body[i]) {
-				cur.WriteString(" ")
+				write(" ")
 			}
 		}
 
 		if l.pads != nil {
-			cur.WriteString(strings.Repeat(" ", l.pads[i]))
+			write(strings.Repeat(" ", l.pads[i]))
 		}
-		if r != nil {
-			places[i] = place{line: len(lines), prevEnd: prevEnd, start: column(cur.String())}
-		}
-		cur.WriteString(t.out)
+		places[i] = place{line: len(lines), prevEnd: prevEnd, start: col}
+		write(t.out)
 
 		switch t.orig {
 		case "(":

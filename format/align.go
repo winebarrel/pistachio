@@ -2,7 +2,6 @@ package format
 
 import (
 	"strings"
-	"unicode/utf8"
 
 	pg_query "github.com/pganalyze/pg_query_go/v18"
 )
@@ -13,11 +12,6 @@ type place struct {
 	line    int
 	prevEnd int
 	start   int
-}
-
-// column returns the width of the last line of s.
-func column(s string) int {
-	return utf8.RuneCountInString(s[strings.LastIndex(s, "\n")+1:])
 }
 
 // alignPads returns the number of extra spaces to write before each token so
