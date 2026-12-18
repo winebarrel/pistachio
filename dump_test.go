@@ -204,6 +204,19 @@ CREATE VIEW public.v AS SELECT u.id, (SELECT max(x.id) FROM public.users x WHERE
 	assert.Equal(t, formatted.Files(), raw.Files())
 }
 
+// --align reaches both the single dump and the split files.
+func TestDumpResult_Align(t *testing.T) {
+	cts := orderedmap.New[string, *model.CompositeType]()
+	cts.Set("public.addr", &model.CompositeType{Schema: "public", Name: "addr", Attributes: []*model.CompositeAttribute{
+		{Name: "zip", TypeName: "text"},
+		{Name: "street", TypeName: "text"},
+	}})
+	result := &DumpResult{CompositeTypes: cts, Align: true}
+
+	assert.Contains(t, result.String(), "    zip    text,\n    street text\n")
+	assert.Contains(t, result.Files()["public.addr.sql"], "    zip    text,\n    street text\n")
+}
+
 // A model built by hand can render SQL that does not parse, here a sequence
 // with no type. The dump returns that SQL as rendered instead of failing.
 func TestDumpResult_String_UnparsableKeptAsRendered(t *testing.T) {
@@ -790,7 +803,7 @@ func TestDump(t *testing.T) {
 			// dump writes through the formatter, so its output has to be what
 			// the formatter leaves alone. A rule that moved it would be a
 			// difference between dump and pista fmt.
-			formatted, err := format.Format(expected + "\n")
+			formatted, err := format.Format(expected+"\n", format.Options{})
 			require.NoError(t, err)
 			assert.Equal(t, expected, strings.TrimSpace(formatted), "the dump is not what pista fmt writes")
 

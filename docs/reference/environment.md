@@ -60,6 +60,7 @@ These options have no variable:
 | `PISTA_LOCK_RETRY_DELAY` | `--lock-retry-delay` | apply, apply-from |
 | `PISTA_STATEMENT_TIMEOUT` | `--statement-timeout` | apply, apply-from |
 | `PISTA_NO_FORMAT` | `--no-format` | dump |
+| `PISTA_ALIGN` | `--align` | dump, fmt |
 | `PISTA_DUMP_JSON` | `--json` | dump |
 | `PISTA_DUMP_EXPLAIN` | `--explain` | dump |
 | `PISTA_DUMP_OMIT_PARTITION_CHILD_INDEX` | `--omit-partition-child-index` | dump |

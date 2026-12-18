@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `pista fmt --align` and `pista dump --align` align the column types in `CREATE TABLE` and composite types, and the comments at the end of the column lines.
+
 ## [1.94.2] - 2026-12-18
 
 * A lint rule can have `on: view`, which checks each view and materialized view and reads it as `view`. `-- pista:lint-ignore` before `CREATE VIEW` or `CREATE MATERIALIZED VIEW` turns rules off for the view.

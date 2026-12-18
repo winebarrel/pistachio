@@ -60,9 +60,16 @@ type region struct {
 	close int
 }
 
+// Options selects the parts of the layout that are off by default.
+type Options struct {
+	// Align lines up the types of a definition list, and the comments that
+	// end its column lines.
+	Align bool
+}
+
 // Format returns sql laid out. It fails when sql does not parse, and when the
 // result would not carry the same tokens as the input.
-func Format(sql string) (string, error) {
+func Format(sql string, opts Options) (string, error) {
 	toks, err := scan(sql)
 	if err != nil {
 		return "", err
@@ -79,14 +86,21 @@ func Format(sql string) (string, error) {
 
 	unquote(sql, toks, stmts)
 	depth := parenDepth(toks)
-	out := render(toks, &layout{
+	l := &layout{
 		regions:    listRegions(toks, stmts, depth),
 		depth:      depth,
 		body:       viewBodies(toks, stmts, depth),
 		stmtStart:  stmtStarts(toks, stmts),
 		stmtLead:   stmtLeads(toks, stmts),
 		routineCon: routineConts(toks, stmts),
-	})
+	}
+	out, places := render(toks, l)
+	if opts.Align {
+		// Where the breaks fall does not depend on the padding, so the first
+		// pass tells how wide each line is and the second one pads it.
+		l.pads = alignPads(toks, stmts, l.regions, places)
+		out, _ = render(toks, l)
+	}
 
 	if err := verify(toks, out); err != nil {
 		return "", err
@@ -531,7 +545,9 @@ func replaceTokens(text string, offset int, toks []*token, sel []int) string {
 			continue
 		}
 		b.WriteString(text[prev:start])
-		b.WriteString(inner)
+		// The quotes may have been all that kept the name apart from the token
+		// next to it. The renderer puts a space there when it is needed.
+		b.WriteString(" " + inner + " ")
 		prev = end
 	}
 
@@ -597,7 +613,8 @@ func stmtLeads(toks []*token, stmts []stmt) []bool {
 
 // layout holds what the renderer needs to know about each token: the
 // definition list it belongs to, its parenthesis depth, whether it sits in a
-// view body, whether it opens a statement, and whether it leads one.
+// view body, whether it opens a statement, whether it leads one, and the extra
+// spaces to write before it, nil when nothing is aligned.
 type layout struct {
 	regions    []*region
 	depth      []int
@@ -605,6 +622,7 @@ type layout struct {
 	stmtStart  []bool
 	stmtLead   []bool
 	routineCon []string
+	pads       []int
 }
 
 // parenFrame remembers where an open parenthesis sits, so the lines inside it
@@ -615,7 +633,10 @@ type parenFrame struct {
 	content  string
 }
 
-func render(toks []*token, l *layout) string {
+// render returns the text and where each token of a definition list landed in
+// it.
+func render(toks []*token, l *layout) (string, []place) {
+	places := make([]place, len(toks))
 	var lines []string
 	var cur strings.Builder
 	started := false
@@ -680,6 +701,12 @@ func render(toks []*token, l *layout) string {
 
 	for i, t := range toks {
 		r := l.regions[i]
+		// Only a definition list is aligned, and its lines are short. Measuring
+		// every token would be quadratic in the length of any other line.
+		prevEnd := 0
+		if r != nil {
+			prevEnd = column(cur.String())
+		}
 		inList := r != nil && i > r.open && i <= r.close
 		listElem := inList && l.depth[i] == l.depth[r.open]+1
 		// owed marks the comma that still owes the break its element ends
@@ -724,6 +751,12 @@ func render(toks []*token, l *layout) string {
 			}
 		}
 
+		if l.pads != nil {
+			cur.WriteString(strings.Repeat(" ", l.pads[i]))
+		}
+		if r != nil {
+			places[i] = place{line: len(lines), prevEnd: prevEnd, start: column(cur.String())}
+		}
 		cur.WriteString(t.out)
 
 		switch t.orig {
@@ -755,10 +788,10 @@ func render(toks []*token, l *layout) string {
 	flush()
 
 	if len(lines) == 0 {
-		return ""
+		return "", places
 	}
 
-	return strings.Join(lines, "\n") + "\n"
+	return strings.Join(lines, "\n") + "\n", places
 }
 
 // needsSpace decides the separator between two tokens that share a line. The

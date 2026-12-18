@@ -26,6 +26,7 @@ type Fmt struct {
 	// The input files are left as they are. The config file key of the same
 	// name is dump's: set here, it would split every pista fmt.
 	Split string `type:"path" xor:"check-split" noconfig:"" help:"Write each table/view/enum/domain/composite type/sequence/routine, with the statements that change it, as a separate file in the specified directory. The input files are not changed."`
+	Align bool   `env:"PISTA_ALIGN" help:"Align the column types, and the comments at the end of the column lines."`
 	// StripRenamedFrom is for the cleanup after a rename has been applied.
 	StripRenamedFrom bool `noconfig:"" help:"Remove every -- pista:renamed-from directive."`
 	// DSQLStripAsync turns a schema written for Aurora DSQL into one
@@ -88,7 +89,7 @@ func (cmd *Fmt) formatFile(path string, w io.Writer) (bool, error) {
 		return false, err
 	}
 
-	out, err := format.Format(in)
+	out, err := format.Format(in, format.Options{Align: cmd.Align})
 	if err != nil {
 		return false, err
 	}
@@ -137,7 +138,7 @@ func (cmd *Fmt) split(w io.Writer) error {
 		}
 	}
 
-	files, err := pistachio.SplitSources(sources)
+	files, err := pistachio.SplitSources(sources, format.Options{Align: cmd.Align})
 	if err != nil {
 		return err
 	}

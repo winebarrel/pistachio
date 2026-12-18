@@ -594,11 +594,11 @@ AS ' SELECT lower ( e ) ';
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out, err := format.Format(tt.input)
+			out, err := format.Format(tt.input, format.Options{})
 			require.NoError(t, err)
 			assert.Equal(t, tt.expected, out)
 
-			again, err := format.Format(out)
+			again, err := format.Format(out, format.Options{})
 			require.NoError(t, err)
 			assert.Equal(t, out, again, "format is not idempotent")
 		})
@@ -606,7 +606,7 @@ AS ' SELECT lower ( e ) ';
 }
 
 func TestFormat_ParseError(t *testing.T) {
-	_, err := format.Format("CREATE TABLE (;")
+	_, err := format.Format("CREATE TABLE (;", format.Options{})
 	assert.Error(t, err)
 }
 
@@ -619,20 +619,20 @@ func TestFormat_ScanError(t *testing.T) {
 
 	for name, sql := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := format.Format(sql)
+			_, err := format.Format(sql, format.Options{})
 			assert.ErrorContains(t, err, "failed to scan SQL")
 		})
 	}
 }
 
 func TestFormat_Empty(t *testing.T) {
-	out, err := format.Format("")
+	out, err := format.Format("", format.Options{})
 	require.NoError(t, err)
 	assert.Empty(t, out)
 }
 
 func TestFormat_CommentOnly(t *testing.T) {
-	out, err := format.Format("-- just a comment\n")
+	out, err := format.Format("-- just a comment\n", format.Options{})
 	require.NoError(t, err)
 	assert.Equal(t, "-- just a comment\n", out)
 }

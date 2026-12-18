@@ -20,6 +20,7 @@ type DumpOptions struct {
 	OmitSchema bool   `help:"Omit schema name from the dump output."`
 	NoReadOnly bool   `env:"PISTA_NO_READ_ONLY" help:"Open the database connection read-write. By default dump uses a read-only connection."`
 	NoFormat   bool   `xor:"json-no-format" env:"PISTA_NO_FORMAT" help:"Write the dump as the model renders it, without the layout pista fmt applies."`
+	Align      bool   `xor:"json-no-format" env:"PISTA_ALIGN" help:"Align the column types, and the comments at the end of the column lines."`
 	// JSON writes the dump as JSON rather than SQL, in the shape `pista parse`
 	// writes, so the same schema describes both. The flags that lay SQL out have nothing to
 	// change in it, so kong refuses them alongside it.
@@ -40,6 +41,7 @@ type DumpResult struct {
 	Routines       *orderedmap.Map[string, *model.Routine]
 	OmitSchema     bool
 	NoFormat       bool
+	Align          bool
 	// DSQL writes CACHE 1 on an identity column, which DSQL requires and the
 	// model leaves out as the default.
 	DSQL  bool
@@ -332,7 +334,7 @@ func (r *DumpResult) formatSQL(sql string) string {
 		return sql
 	}
 
-	out, err := format.Format(sql)
+	out, err := format.Format(sql, format.Options{Align: r.Align})
 	if err != nil {
 		return sql
 	}
@@ -504,6 +506,7 @@ func (client *Client) Dump(ctx context.Context, options *DumpOptions) (*DumpResu
 		Routines:       dumped.Routines,
 		OmitSchema:     options.OmitSchema,
 		NoFormat:       options.NoFormat,
+		Align:          options.Align,
 		DSQL:           client.Engine.isDSQL(),
 		Count:          dumped.count(client.Schemas, client.ManageRoutine),
 	}, nil
