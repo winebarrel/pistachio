@@ -146,6 +146,27 @@ func TestRun_FmtCheckDiff(t *testing.T) {
 	assert.Contains(t, out.String(), path)
 }
 
+// kong takes - as a file name, and pista fmt reads it from standard input.
+func TestRun_FmtStdin(t *testing.T) {
+	stdin := writeFile(t, "stdin.sql", "CREATE TABLE users (id integer NOT NULL, name text);\n")
+	f, err := os.Open(stdin)
+	require.NoError(t, err)
+	defer f.Close() //nolint:errcheck
+	orig := os.Stdin
+	os.Stdin = f
+	defer func() { os.Stdin = orig }()
+
+	var out bytes.Buffer
+	code, stderr := runCLI(t, &out, "fmt", "-")
+	assert.Equal(t, 0, code)
+	assert.Empty(t, stderr)
+	assert.Equal(t, "CREATE TABLE users (\n    id integer NOT NULL,\n    name text\n);\n", out.String())
+
+	code, stderr = runCLI(t, &out, "fmt", "-", stdin)
+	assert.Equal(t, 1, code)
+	assert.Contains(t, stderr, "- cannot be combined with other files")
+}
+
 // With --check, a file that could not be parsed makes the exit status 1 even
 // when another file is not formatted.
 func TestRun_FmtCheckParseError(t *testing.T) {

@@ -8,6 +8,8 @@
 
 * A directive written where it applies to nothing is an error. It used to be ignored.
 
+* `pista fmt -` reads the SQL from standard input and writes the formatted SQL to standard output, so an editor can use it as a formatter.
+
 ## [1.94.4] - 2026-12-18
 
 * `--align` of `fmt` and `dump` aligns the columns on each side of a blank line separately. A file with a blank line in a definition list may need `pista fmt --align` again.

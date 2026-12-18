@@ -6,6 +6,7 @@ Format schema SQL files in place.
 
 ```
 pista fmt [option...] file...
+pista fmt [option...] -
 pista fmt --split=dir [option...] file...
 ```
 
@@ -16,6 +17,8 @@ pista fmt --split=dir [option...] file...
 Without `--strip-renamed-from` and `--dsql-strip-async`, only the whitespace between the tokens changes. A quoted identifier loses its quotes when it means the same without them. A file that does not parse is reported and left unchanged. A file whose result would not have the same tokens as the input is also reported and left unchanged. The other files are still formatted. See [Formatting schema files](../../guides/formatting.md) for the layout rules.
 
 `pista dump` writes its output through the same formatter, so a dump needs no formatting. With `--align`, pass it to both commands.
+
+With `-` in place of the files, `pista fmt` reads the SQL from standard input and writes the formatted SQL to standard output, whether it changed or not. An editor can run it this way to format a buffer. With `--check`, it writes `-` instead when the input is not formatted. Input that does not parse is an error, and nothing is written to standard output. `-` cannot be combined with other files or with `--split`.
 
 With `--split`, the input files are not changed. The statements are written to one file per object, each file formatted. A statement goes to the file of the object it defines or changes: `CREATE INDEX`, `ALTER TABLE`, `CREATE TRIGGER`, `CREATE POLICY` and `COMMENT ON` a column, a constraint, a trigger or a policy go to the file of their table, and `ALTER SEQUENCE` to the file of its sequence. `COMMENT ON INDEX` and `ALTER INDEX` go to the file of the table that the index is created on in the input. A statement keeps the comments and directives written before it, and a comment on the line of its semicolon. Overloaded routines share one file. The statements in a file are in the order of the input. A statement that belongs to no object, `SET` or `CREATE EXTENSION` for example, is an error, and so is a file that holds only comments. Then no file is written.
 
@@ -40,7 +43,7 @@ The [general options](index.md#general-options) apply as well.
 
 ## Exit status
 
-The exit status is 0 when every file was formatted. With `--check`, it is 0 when every file was already formatted. It is 1 when a file could not be parsed or written, or a statement belongs to no object under `--split`, and 80 on a usage error. With `--check`, it is 2 when a file is not formatted and no file failed.
+The exit status is 0 when every file was formatted. With `--check`, it is 0 when every file was already formatted. It is 1 when a file could not be parsed or written, a statement belongs to no object under `--split`, or `-` is combined with other files or `--split`, and 80 on a usage error. With `--check`, it is 2 when a file is not formatted and no file failed.
 
 ## Environment
 
@@ -60,6 +63,12 @@ Split one schema file into one file per object:
 
 ```bash
 pista fmt --split schema/ schema.sql
+```
+
+Format standard input, as an editor does:
+
+```bash
+pista fmt - < schema.sql
 ```
 
 Remove the rename directives after the renames are applied:

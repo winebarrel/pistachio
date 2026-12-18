@@ -19,8 +19,11 @@ import (
 // formatted. main maps it to exit code 2, the same as plan --check.
 var ErrFormatDiff = errors.New("files need formatting")
 
+// stdinName is the file name that stands for standard input.
+const stdinName = "-"
+
 type Fmt struct {
-	Files []string `arg:"" help:"Path to the schema SQL file(s)."`
+	Files []string `arg:"" help:"Path to the schema SQL file(s). - reads standard input and writes the result to standard output."`
 	Check bool     `xor:"check-split" env:"PISTA_FMT_CHECK" help:"Report the files that are not formatted instead of writing them. Exits with code 2 when there are any."`
 	// Split writes the files the way dump --split does, without a database.
 	// The input files are left as they are. The config file key of the same
@@ -32,9 +35,22 @@ type Fmt struct {
 	// DSQLStripAsync turns a schema written for Aurora DSQL into one
 	// pistachio reads.
 	DSQLStripAsync bool `env:"PISTA_DSQL_STRIP_ASYNC" help:"Remove ASYNC from CREATE INDEX ASYNC, which Aurora DSQL takes and PostgreSQL does not."`
+	// Stdin is what - reads. It is os.Stdin when nil.
+	Stdin io.Reader `kong:"-"`
 }
 
 func (cmd *Fmt) Run(w io.Writer) error {
+	// The formatted SQL takes standard output, so - stands alone. kong cannot
+	// say this in a tag: - is a value of Files, not a flag.
+	if slices.Contains(cmd.Files, stdinName) {
+		if len(cmd.Files) > 1 {
+			return errors.New("- cannot be combined with other files")
+		}
+		if cmd.Split != "" {
+			return errors.New("--split cannot read standard input")
+		}
+		return cmd.formatStdin(w)
+	}
 	if cmd.Split != "" {
 		return cmd.split(w)
 	}
@@ -84,12 +100,7 @@ func (cmd *Fmt) formatFile(path string, w io.Writer) (bool, error) {
 		return false, err
 	}
 
-	in, err := cmd.prepare(string(src))
-	if err != nil {
-		return false, err
-	}
-
-	out, err := format.Format(in, format.Options{Align: cmd.Align})
+	out, err := cmd.formatSQL(string(src))
 	if err != nil {
 		return false, err
 	}
@@ -111,6 +122,47 @@ func (cmd *Fmt) formatFile(path string, w io.Writer) (bool, error) {
 	fmt.Fprintln(w, path) //nolint:errcheck
 
 	return true, nil
+}
+
+// formatStdin formats standard input. The result goes to w whether it
+// changed or not, so an editor can replace its buffer with it. With --check,
+// - is reported the way a file is, and the SQL is not written.
+func (cmd *Fmt) formatStdin(w io.Writer) error {
+	r := cmd.Stdin
+	if r == nil {
+		r = os.Stdin
+	}
+
+	src, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+
+	out, err := cmd.formatSQL(string(src))
+	if err != nil {
+		return err
+	}
+
+	if cmd.Check {
+		if out == string(src) {
+			return nil
+		}
+		fmt.Fprintln(w, stdinName) //nolint:errcheck
+		return ErrFormatDiff
+	}
+
+	_, err = io.WriteString(w, out)
+	return err
+}
+
+// formatSQL applies the changes the flags ask for, then lays the SQL out.
+func (cmd *Fmt) formatSQL(sql string) (string, error) {
+	in, err := cmd.prepare(sql)
+	if err != nil {
+		return "", err
+	}
+
+	return format.Format(in, format.Options{Align: cmd.Align})
 }
 
 // prepare applies the changes the flags ask for before the SQL is laid out.

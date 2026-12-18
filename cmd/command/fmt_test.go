@@ -2,10 +2,13 @@ package command_test
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -457,4 +460,77 @@ func TestFmt_Run_SplitUnwritableDir(t *testing.T) {
 	file := writeSQLFile(t, "file", "")
 	cmd := &command.Fmt{Files: []string{path}, Split: filepath.Join(file, "out")}
 	require.ErrorContains(t, cmd.Run(&bytes.Buffer{}), "failed to create directory")
+}
+
+// - reads standard input and writes the formatted SQL to standard output,
+// whether it changed or not.
+func TestFmt_Run_Stdin(t *testing.T) {
+	for _, in := range []string{unformattedSQL, formattedSQL} {
+		var buf bytes.Buffer
+		cmd := &command.Fmt{Files: []string{"-"}, Stdin: strings.NewReader(in)}
+		require.NoError(t, cmd.Run(&buf))
+		assert.Equal(t, formattedSQL, buf.String())
+	}
+}
+
+func TestFmt_Run_StdinOptions(t *testing.T) {
+	var buf bytes.Buffer
+	cmd := &command.Fmt{
+		Files:            []string{"-"},
+		Align:            true,
+		StripRenamedFrom: true,
+		DSQLStripAsync:   true,
+		Stdin: strings.NewReader("create table public.items (\n-- pista:renamed-from old_id\nid integer, name text);\n" +
+			"create index async items_name_idx on public.items (name);\n"),
+	}
+	require.NoError(t, cmd.Run(&buf))
+	assert.Equal(t, "create table public.items (\n    id   integer,\n    name text\n);\n"+
+		"create index items_name_idx on public.items (name);\n", buf.String())
+}
+
+// With --check, - is reported like a file, and the SQL is not written.
+func TestFmt_Run_StdinCheck(t *testing.T) {
+	var buf bytes.Buffer
+	err := (&command.Fmt{Files: []string{"-"}, Check: true, Stdin: strings.NewReader(unformattedSQL)}).Run(&buf)
+	require.ErrorIs(t, err, command.ErrFormatDiff)
+	assert.Equal(t, "-\n", buf.String())
+
+	buf.Reset()
+	require.NoError(t, (&command.Fmt{Files: []string{"-"}, Check: true, Stdin: strings.NewReader(formattedSQL)}).Run(&buf))
+	assert.Empty(t, buf.String())
+}
+
+// Input that does not parse is an error, and nothing is written, so an editor
+// keeps its buffer.
+func TestFmt_Run_StdinParseError(t *testing.T) {
+	var buf bytes.Buffer
+	err := (&command.Fmt{Files: []string{"-"}, Stdin: strings.NewReader("CREATE TABLE (;\n")}).Run(&buf)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, command.ErrFormatDiff)
+	assert.Empty(t, buf.String())
+}
+
+func TestFmt_Run_StdinReadError(t *testing.T) {
+	var buf bytes.Buffer
+	err := (&command.Fmt{Files: []string{"-"}, Stdin: iotest.ErrReader(errors.New("boom"))}).Run(&buf)
+	require.ErrorContains(t, err, "boom")
+	assert.Empty(t, buf.String())
+}
+
+// A failed write of the formatted SQL, such as to a closed pipe, is an error.
+func TestFmt_Run_StdinWriteError(t *testing.T) {
+	err := (&command.Fmt{Files: []string{"-"}, Stdin: strings.NewReader(unformattedSQL)}).Run(errWriter{})
+	require.ErrorContains(t, err, "broken pipe")
+}
+
+func TestFmt_Run_StdinErrors(t *testing.T) {
+	path := writeSQLFile(t, "schema.sql", formattedSQL)
+
+	var buf bytes.Buffer
+	err := (&command.Fmt{Files: []string{"-", path}, Stdin: strings.NewReader(formattedSQL)}).Run(&buf)
+	require.EqualError(t, err, "- cannot be combined with other files")
+
+	err = (&command.Fmt{Files: []string{"-"}, Split: t.TempDir(), Stdin: strings.NewReader(formattedSQL)}).Run(&buf)
+	require.EqualError(t, err, "--split cannot read standard input")
+	assert.Empty(t, buf.String())
 }
