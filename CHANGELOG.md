@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.94.4] - 2026-12-18
 
 * `--align` of `fmt` and `dump` aligns the columns on each side of a blank line separately. A file with a blank line in a definition list may need `pista fmt --align` again.
 
@@ -1037,7 +1037,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.3...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.4...HEAD
+[1.94.4]: https://github.com/winebarrel/pistachio/compare/v1.94.3...v1.94.4
 [1.94.3]: https://github.com/winebarrel/pistachio/compare/v1.94.2...v1.94.3
 [1.94.2]: https://github.com/winebarrel/pistachio/compare/v1.94.1...v1.94.2
 [1.94.1]: https://github.com/winebarrel/pistachio/compare/v1.94.0...v1.94.1
