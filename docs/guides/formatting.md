@@ -153,6 +153,33 @@ A constraint and a comment after it are not aligned. Neither is a type that star
 The option is off by default, and a run without it removes the alignment again. To use it for every run, set `align: true` in the [config file](../reference/configuration.md). `pista dump` reads the same key.
 
 
+## Formatting from an editor
+
+With `-` in place of the files, `pista fmt` reads standard input and writes the formatted SQL to standard output. Most editors can run a formatter this way. When the input does not parse, `pista fmt` writes nothing to standard output and exits with 1. An editor that checks the exit status leaves the buffer as it was.
+
+In Zed, set an external formatter for SQL in `settings.json`:
+
+```json
+{
+  "languages": {
+    "SQL": {
+      "formatter": {
+        "external": { "command": "pista", "arguments": ["fmt", "-"] }
+      }
+    }
+  }
+}
+```
+
+In Vim, set `formatprg`, then format the buffer with `gggqG`. Vim does not check the exit status, so input that does not parse is replaced with the error message. Undo it with `u`:
+
+```vim
+autocmd FileType sql setlocal formatprg=pista\ fmt\ -
+```
+
+The editor does not pass a config file. Add the flags you want, such as `--align`, to the command, or set `PISTA_CONFIG` in the editor's environment.
+
+
 ## What it guarantees
 
 A formatted file has the same tokens as the input. `fmt` checks this before writing. When the check fails, it leaves the file unchanged.
