@@ -78,6 +78,38 @@ func TestFormat_Align(t *testing.T) {
 `,
 		},
 		{
+			name: "a blank line starts a new group",
+			input: `CREATE TABLE t (
+    id bigint, -- key
+    name varchar(10), -- name
+
+
+    -- address
+    very_long_column_name text, -- a
+    zip integer, -- b
+    CHECK (id > 0),
+    -- still the same group
+    x int,
+
+    y int
+);
+`,
+			expected: `CREATE TABLE t (
+    id   bigint,      -- key
+    name varchar(10), -- name
+
+    -- address
+    very_long_column_name text,    -- a
+    zip                   integer, -- b
+    CHECK (id > 0),
+    -- still the same group
+    x                     int,
+
+    y int
+);
+`,
+		},
+		{
 			name: "each statement is aligned on its own",
 			input: `CREATE TABLE a (a int, bb int);
 CREATE TABLE b (a int, bbbb int);
