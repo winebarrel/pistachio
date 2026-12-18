@@ -122,6 +122,46 @@ An object without the directive has an empty `meta`. The keys of `meta` are sort
 The metadata exists only in the schema files. A database does not store it, so `pista dump --json` writes an empty `meta` for every object, and `pista dump` does not write the directive.
 
 
+## Exporting metadata
+
+Other tools can take the metadata from `pista parse`. The examples below read the schema at the top of this page. To read a whole schema, pass every file: `pista parse schema/*.sql`. Each example uses the keys of `tables` and `views` as the names, since they are qualified and quoted as an identifier needs.
+
+The owner of each table and view, one per line, for a review or a notification to the owning team. An object without `owner` is listed under `-`:
+
+```bash
+pista parse schema.sql | jq -r '[(.tables, .views) | to_entries[] | [.value.meta.owner // "-", .key]] | sort[] | @tsv'
+```
+
+```
+team-a	public.users
+team-b	public.daily_signups
+```
+
+The retention period of each table that has one, for a job that deletes old rows:
+
+```bash
+pista parse schema.sql | jq -r '.tables | to_entries[] | select(.value.meta | has("retention")) | [.key, .value.meta.retention] | @tsv'
+```
+
+```
+public.users	30d
+```
+
+Every column as CSV, with whether it holds personal data and its comment, for a data catalog or a review of personal data:
+
+```bash
+pista parse schema.sql | jq -r '.tables | to_entries[] | .key as $t | .value.columns[] | [$t, .name, .type, (.meta | has("pii")), .comment] | @csv'
+```
+
+```
+"public.users","id","bigint",false,
+"public.users","email","text",true,
+"public.users","display_name","text",true,
+```
+
+A column without a comment has an empty last field.
+
+
 ## Checking metadata with lint
 
 A lint rule reads `meta` like any other field. These rules require every table to name its owner, and every column marked `pii` to have a comment:
