@@ -4,9 +4,9 @@
 
 ## [Unreleased]
 
-* A directive can follow code on the same line, written as `--< pista:<name>`. It applies to the element that starts on its line: a statement, a column or constraint of `CREATE TABLE`, an attribute of a composite type or an enum value. It is an error when no element or more than one starts on the line. `pista fmt --strip-renamed-from` removes `--< pista:renamed-from` as well.
+* A directive can follow code on the same line, written as `--< pista:<name>`. It applies to the element that starts on its line.
 
-* A directive before a statement or an element it does not apply to is an error. It used to be ignored, so a schema with, for example, `-- pista:concurrently` before `CREATE TABLE` or `-- pista:meta` before a table constraint no longer parses. So is a directive inside a statement that no element follows, and a directive beside `-- pista:execute` or `-- pista:execute-first` on one statement.
+* A directive written where it applies to nothing is an error. It used to be ignored.
 
 ## [1.94.4] - 2026-12-18
 
