@@ -124,6 +124,33 @@ CREATE TYPE public.pair AS (
 	assert.Nil(t, result.CompositeTypes.Get("public.pair").Attributes[1].RenameFrom)
 }
 
+// The text of a statement ends before its semicolon, so a postfix directive
+// after the closing parenthesis and the semicolon of the last element is not
+// in it. It still applies to that element.
+func TestPostfix_AfterClosingParen(t *testing.T) {
+	result, err := parseSQLWithPublicSchema(`
+CREATE TABLE public.users (
+    id integer,
+    new_col integer);  --< pista:renamed-from old_col
+CREATE TABLE public.notes (
+    body text);  --< pista:meta pii
+CREATE TABLE public.logs (
+    at timestamp);  --< pista:lint-ignore prefer-timestamptz
+CREATE TYPE public.pair AS (
+    l integer,
+    r integer);  --< pista:renamed-from b
+CREATE TYPE public.status AS ENUM (
+    'enabled');  --< pista:renamed-from 'active'
+`)
+	require.NoError(t, err)
+
+	assert.Equal(t, "old_col", *result.Tables.Get("public.users").Columns.Get("new_col").RenameFrom)
+	assert.Equal(t, map[string]string{"pii": ""}, result.Meta[MetaObject{Name: "public.notes", Column: "body"}])
+	assert.Equal(t, []string{"prefer-timestamptz"}, result.LintIgnores[LintTarget{Kind: LintColumn, Table: "public.logs", Name: "at"}])
+	assert.Equal(t, "b", *result.CompositeTypes.Get("public.pair").Attributes[1].RenameFrom)
+	assert.Equal(t, map[string]string{"enabled": "active"}, result.Enums.Get("public.status").ValueRenameFrom)
+}
+
 func TestPostfix_Errors(t *testing.T) {
 	tests := []struct {
 		name string

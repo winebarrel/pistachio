@@ -185,7 +185,9 @@ func extractMetaDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map
 // postfix directives by the offset of their element.
 func extractInlineMeta(rawCreateTableSQL string, base int32, postfix map[int][]postfixComment) (map[int32]map[string]string, error) {
 	result := map[int32]map[string]string{}
-	if !strings.Contains(rawCreateTableSQL, "pista:meta") {
+	// As in extractInlineDirectives, a postfix directive can be outside the
+	// text.
+	if len(postfix) == 0 && !strings.Contains(rawCreateTableSQL, "pista:meta") {
 		return result, nil
 	}
 

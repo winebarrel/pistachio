@@ -1,0 +1,11 @@
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text
+  );
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      mail_address text);  --< pista:renamed-from email
+plan: |
+  ALTER TABLE public.users RENAME COLUMN email TO mail_address;

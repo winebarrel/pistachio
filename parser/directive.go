@@ -634,8 +634,10 @@ func extractInlineDirectives(rawCreateTableSQL string, base int32, postfix map[i
 		Backfill:           make(map[string]string),
 	}
 
-	// Every directive needs this text, and most statements hold none.
-	if !strings.Contains(rawCreateTableSQL, "pista:") {
+	// Every directive needs this text, and most statements hold none. A
+	// postfix directive after the closing parenthesis and the semicolon is
+	// outside the text, so the shortcut holds only when there is none.
+	if len(postfix) == 0 && !strings.Contains(rawCreateTableSQL, "pista:") {
 		return result
 	}
 
@@ -743,7 +745,9 @@ func extractInlineDirectives(rawCreateTableSQL string, base int32, postfix map[i
 // postfix directives by the offset of their element.
 func extractInlineLintIgnores(rawCreateTableSQL string, base int32, postfix map[int][]postfixComment) map[int32][]string {
 	result := make(map[int32][]string)
-	if !strings.Contains(rawCreateTableSQL, "pista:") {
+	// As in extractInlineDirectives, a postfix directive can be outside the
+	// text.
+	if len(postfix) == 0 && !strings.Contains(rawCreateTableSQL, "pista:") {
 		return result
 	}
 
