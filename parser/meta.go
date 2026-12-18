@@ -151,8 +151,9 @@ func addMetaLines(dst map[string]string, text string, base int) (map[string]stri
 }
 
 // extractMetaDirectives returns the keys and values of the -- pista:meta lines
-// before each statement, by StmtLocation. Every line counts.
-func extractMetaDirectives(rawSQL string, stmts []*pg_query.RawStmt) (map[int32]map[string]string, error) {
+// before each statement and the postfix ones on its first line, by
+// StmtLocation. Every line counts.
+func extractMetaDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) (map[int32]map[string]string, error) {
 	directives := map[int32]map[string]string{}
 	if !strings.Contains(rawSQL, "pista:meta") {
 		return directives, nil
@@ -163,6 +164,11 @@ func extractMetaDirectives(rawSQL string, stmts []*pg_query.RawStmt) (map[int32]
 		meta, err := addMetaLines(nil, leading, int(stmt.StmtLocation))
 		if err != nil {
 			return nil, err
+		}
+		for _, c := range postfix[int(stmtStart(rawSQL, stmt))] {
+			if meta, err = addMetaLines(meta, c.text, c.offset); err != nil {
+				return nil, err
+			}
 		}
 		if meta != nil {
 			directives[stmt.StmtLocation] = meta
@@ -175,10 +181,13 @@ func extractMetaDirectives(rawSQL string, stmts []*pg_query.RawStmt) (map[int32]
 // extractInlineMeta scans the element list of a CREATE TABLE statement for
 // -- pista:meta lines. It maps the offset of the element that follows to its
 // keys and values, as extractInlineLintIgnores does for its rule names. base
-// is the offset of rawCreateTableSQL in the parsed input.
-func extractInlineMeta(rawCreateTableSQL string, base int32) (map[int32]map[string]string, error) {
+// is the offset of rawCreateTableSQL in the parsed input, and postfix holds the
+// postfix directives by the offset of their element.
+func extractInlineMeta(rawCreateTableSQL string, base int32, postfix map[int][]postfixComment) (map[int32]map[string]string, error) {
 	result := map[int32]map[string]string{}
-	if !strings.Contains(rawCreateTableSQL, "pista:meta") {
+	// As in extractInlineDirectives, a postfix directive can be outside the
+	// text.
+	if len(postfix) == 0 && !strings.Contains(rawCreateTableSQL, "pista:meta") {
 		return result, nil
 	}
 
@@ -206,8 +215,15 @@ func extractInlineMeta(rawCreateTableSQL string, base int32) (map[int32]map[stri
 		if strings.TrimSpace(trimmed) == "" || strings.HasPrefix(trimmed, "--") {
 			continue
 		}
+		at := base + int32(lineStart+len(line)-len(trimmed))
+		for _, c := range postfix[int(at)] {
+			var err error
+			if pending, err = addMetaLines(pending, c.text, c.offset); err != nil {
+				return nil, err
+			}
+		}
 		if pending != nil {
-			result[base+int32(lineStart+len(line)-len(trimmed))] = pending
+			result[at] = pending
 			pending = nil
 		}
 	}

@@ -8,12 +8,16 @@ import (
 	pg_query "github.com/pganalyze/pg_query_go/v18"
 )
 
-var renamedFromPattern = regexp.MustCompile(`^--[ \t]*pista:renamed-from(?:[ \t\r]|$)`)
+var (
+	renamedFromPattern        = regexp.MustCompile(`^--[ \t]*pista:renamed-from(?:[ \t\r]|$)`)
+	postfixRenamedFromPattern = regexp.MustCompile(`^--<[ \t]*pista:renamed-from(?:[ \t\r]|$)`)
+)
 
-// StripRenamedFrom removes every "-- pista:renamed-from" line from sql. Only a
-// comment on a line of its own is a directive, so a comment after code stays,
-// and so does text inside a string or a routine body, which the scanner reads
-// as part of that token.
+// StripRenamedFrom removes every "-- pista:renamed-from" line from sql, and
+// every "--< pista:renamed-from" comment with the spaces before it, leaving
+// the code on its line. Only a "--" comment on a line of its own is a
+// directive, so one after code stays, and so does text inside a string or a
+// routine body, which the scanner reads as part of that token.
 func StripRenamedFrom(sql string) (string, error) {
 	result, err := pg_query.Scan(sql)
 	if err != nil {
@@ -29,6 +33,13 @@ func StripRenamedFrom(sql string) (string, error) {
 		}
 
 		start, end := int(t.Start), int(t.End)
+		if postfixRenamedFromPattern.MatchString(sql[start:end]) {
+			b.WriteString(strings.TrimRight(sql[prev:start], " \t"))
+			// The comment can hold the carriage return of a CRLF line
+			// ending, which stays with the line.
+			prev = start + len(strings.TrimRight(sql[start:end], "\r"))
+			continue
+		}
 		if !renamedFromPattern.MatchString(sql[start:end]) {
 			continue
 		}

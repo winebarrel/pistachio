@@ -1,0 +1,4 @@
+init: ""
+desired: |
+  CREATE TABLE public.users (id integer);  --< pista:meta owner=team-a
+error: "--< pista:meta: more than one element starts on this line"

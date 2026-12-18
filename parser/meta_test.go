@@ -115,7 +115,6 @@ CREATE TABLE users (
     -- pista:meta pii=true
     -- pista:lint-ignore
     email text NOT NULL,
-    -- pista:meta ignored=yes
     CONSTRAINT users_pkey PRIMARY KEY (id),
     name text
 );
@@ -126,7 +125,6 @@ CREATE VIEW user_names AS SELECT name FROM users;
 -- pista:meta kind=cache
 CREATE MATERIALIZED VIEW user_count AS SELECT count(*) FROM users;
 
--- pista:meta ignored=yes
 CREATE INDEX users_name_idx ON users (name);
 
 CREATE TABLE plain (id int);

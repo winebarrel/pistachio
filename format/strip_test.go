@@ -85,6 +85,34 @@ CREATE TABLE users (id integer);
 			expected: "CREATE TABLE users (id integer); -- pista:renamed-from old_users\n",
 		},
 		{
+			name: "postfix directives",
+			input: `CREATE TABLE users (  --< pista:renamed-from old_users
+    id integer NOT NULL,
+    display_name text NOT NULL,  --< pista:renamed-from name
+    note text  --< pista:meta pii
+);
+CREATE TYPE status AS ENUM (
+    'active',	--<pista:renamed-from 'enabled'
+    'disabled'
+);
+`,
+			expected: `CREATE TABLE users (
+    id integer NOT NULL,
+    display_name text NOT NULL,
+    note text  --< pista:meta pii
+);
+CREATE TYPE status AS ENUM (
+    'active',
+    'disabled'
+);
+`,
+		},
+		{
+			name:     "postfix directive with CRLF",
+			input:    "CREATE TABLE users (  --< pista:renamed-from old_users\r\n    id integer\r\n);\r\n",
+			expected: "CREATE TABLE users (\r\n    id integer\r\n);\r\n",
+		},
+		{
 			name:     "a longer directive name stays",
 			input:    "-- pista:renamed-fromx old_users\nCREATE TABLE users (id integer);\n",
 			expected: "-- pista:renamed-fromx old_users\nCREATE TABLE users (id integer);\n",

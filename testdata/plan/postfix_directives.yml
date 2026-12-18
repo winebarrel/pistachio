@@ -1,0 +1,30 @@
+init: |
+  CREATE TYPE public.status AS ENUM ('active', 'inactive');
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      email text,
+      status public.status,
+      CONSTRAINT users_pk PRIMARY KEY (id)
+  );
+  CREATE INDEX users_email_idx ON public.users (email);
+desired: |
+  CREATE TYPE public.status AS ENUM (
+      'enabled',  --< pista:renamed-from 'active'
+      'inactive'
+  );
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      mail_address text NOT NULL,  --< pista:renamed-from email
+      status public.status,
+      note text NOT NULL,  --< pista:backfill ''
+      CONSTRAINT users_pkey PRIMARY KEY (id)  --< pista:renamed-from users_pk
+  );
+  CREATE INDEX users_mail_address_idx ON public.users (mail_address);  --< pista:renamed-from users_email_idx
+plan: |
+  ALTER INDEX public.users_email_idx RENAME TO users_mail_address_idx;
+  ALTER TYPE public.status RENAME VALUE 'active' TO 'enabled';
+  ALTER TABLE public.users RENAME COLUMN email TO mail_address;
+  ALTER TABLE public.users ADD COLUMN note text DEFAULT '' NOT NULL;
+  ALTER TABLE public.users ALTER COLUMN note DROP DEFAULT;
+  ALTER TABLE public.users ALTER COLUMN mail_address SET NOT NULL;
+  ALTER TABLE public.users RENAME CONSTRAINT users_pk TO users_pkey;

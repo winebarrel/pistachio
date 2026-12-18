@@ -2988,19 +2988,15 @@ func TestParseSQL_RenameDirective_EnumValue_TrailingCommentRejected(t *testing.T
 	require.EqualError(t, err, "directive must be on its own line")
 }
 
-func TestParseSQL_RenameDirective_EnumValue_DanglingIgnored(t *testing.T) {
-	// A directive not followed by a value literal is ignored.
+func TestParseSQL_RenameDirective_EnumValue_Dangling(t *testing.T) {
+	// A directive not followed by a value literal applies to nothing.
 	sql := `CREATE TYPE public.status AS ENUM (
     'active'
     -- pista:renamed-from 'inactive'
 );`
 
-	result, err := parseSQLWithPublicSchema(sql)
-	require.NoError(t, err)
-
-	e, ok := result.Enums.GetOk("public.status")
-	require.True(t, ok)
-	assert.Empty(t, e.ValueRenameFrom)
+	_, err := parseSQLWithPublicSchema(sql)
+	assert.EqualError(t, err, "-- pista:renamed-from: not followed by anything it can apply to")
 }
 
 func TestParseSQL_IgnoreDirective_Table(t *testing.T) {
@@ -3634,53 +3630,28 @@ CREATE TABLE public.users (
 	assert.Equal(t, "public.old_users", *tbl.RenameFrom)
 }
 
-func TestParseSQL_BulkAlterDirective_IgnoredOnNonTable(t *testing.T) {
-	// -- pista:bulk-alter before a CREATE INDEX should be silently ignored
-	// and should NOT leak to the following CREATE TABLE
+func TestParseSQL_BulkAlterDirective_OnNonTable(t *testing.T) {
 	sql := `CREATE TABLE public.users (
     id integer NOT NULL,
     name text NOT NULL,
     CONSTRAINT users_pkey PRIMARY KEY (id)
 );
 -- pista:bulk-alter
-CREATE INDEX idx_name ON public.users (name);
-CREATE TABLE public.posts (
-    id integer NOT NULL,
-    CONSTRAINT posts_pkey PRIMARY KEY (id)
-);`
+CREATE INDEX idx_name ON public.users (name);`
 
-	result, err := parseSQLWithPublicSchema(sql)
-	require.NoError(t, err)
-
-	users, ok := result.Tables.GetOk("public.users")
-	require.True(t, ok)
-	assert.False(t, users.BulkAlter)
-
-	posts, ok := result.Tables.GetOk("public.posts")
-	require.True(t, ok)
-	assert.False(t, posts.BulkAlter)
+	_, err := parseSQLWithPublicSchema(sql)
+	assert.EqualError(t, err, "-- pista:bulk-alter does not apply to CREATE INDEX")
 }
 
-func TestParseSQL_ConcurrentlyDirective_IgnoredOnNonIndex(t *testing.T) {
-	// -- pista:concurrently before a CREATE TABLE should be silently ignored
-	// and should NOT leak to the following CREATE INDEX
+func TestParseSQL_ConcurrentlyDirective_OnNonIndex(t *testing.T) {
 	sql := `-- pista:concurrently
 CREATE TABLE public.users (
     id integer NOT NULL,
     CONSTRAINT users_pkey PRIMARY KEY (id)
-);
-CREATE INDEX idx_users_id ON public.users (id);`
+);`
 
-	result, err := parseSQLWithPublicSchema(sql)
-	require.NoError(t, err)
-
-	tbl, ok := result.Tables.GetOk("public.users")
-	require.True(t, ok)
-	assert.NotNil(t, tbl)
-
-	idx, ok := tbl.Indexes.GetOk("idx_users_id")
-	require.True(t, ok)
-	assert.False(t, idx.Concurrently)
+	_, err := parseSQLWithPublicSchema(sql)
+	assert.EqualError(t, err, "-- pista:concurrently does not apply to CREATE TABLE")
 }
 
 func TestParseAlterTableConstraints_Multiple(t *testing.T) {
@@ -3943,18 +3914,11 @@ CREATE TABLE public.posts (
 
 // The directive applies to CREATE TABLE only. Before another statement it is
 // ignored, and it does not reach the CREATE TABLE after it.
-func TestParseSQL_RefuseHazardDirectiveIgnoredOnNonTable(t *testing.T) {
+func TestParseSQL_RefuseHazardDirectiveOnNonTable(t *testing.T) {
 	sql := `CREATE TABLE public.users (id integer NOT NULL);
 -- pista:refuse-hazard rewrite
-CREATE INDEX users_id_idx ON public.users (id);
-CREATE TABLE public.posts (id integer NOT NULL);`
+CREATE INDEX users_id_idx ON public.users (id);`
 
-	result, err := parseSQLWithPublicSchema(sql)
-	require.NoError(t, err)
-
-	for _, name := range []string{"public.users", "public.posts"} {
-		tbl, ok := result.Tables.GetOk(name)
-		require.True(t, ok)
-		assert.Empty(t, tbl.RefuseHazard, name)
-	}
+	_, err := parseSQLWithPublicSchema(sql)
+	assert.EqualError(t, err, "-- pista:refuse-hazard does not apply to CREATE INDEX")
 }

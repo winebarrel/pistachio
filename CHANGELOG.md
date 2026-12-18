@@ -2,6 +2,12 @@
 
 # Changelog
 
+## [Unreleased]
+
+* A directive can follow code on the same line, written as `--< pista:<name>`. It applies to the element that starts on its line.
+
+* A directive written where it applies to nothing is an error. It used to be ignored.
+
 ## [1.94.4] - 2026-12-18
 
 * `--align` of `fmt` and `dump` aligns the columns on each side of a blank line separately. A file with a blank line in a definition list may need `pista fmt --align` again.

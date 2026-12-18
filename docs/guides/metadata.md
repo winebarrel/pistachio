@@ -22,7 +22,19 @@ CREATE MATERIALIZED VIEW public.daily_signups AS
 SELECT date_trunc('day', created_at) AS day, count(*) FROM public.users GROUP BY 1;
 ```
 
-The directive applies to a table before `CREATE TABLE`, to a column before its definition inside `CREATE TABLE`, and to a view before `CREATE VIEW` or `CREATE MATERIALIZED VIEW`. Before any other statement, it has no effect.
+The directive applies to a table before `CREATE TABLE`, to a column before its definition inside `CREATE TABLE`, and to a view before `CREATE VIEW` or `CREATE MATERIALIZED VIEW`. Before any other statement or element, it is an error.
+
+The directive can also follow the object on its line, written as `--< pista:meta`. This keeps one line per column:
+
+```sql
+CREATE TABLE public.users (  --< pista:meta owner=team-a retention=30d
+    id           bigint NOT NULL,
+    email        text NOT NULL,  --< pista:meta pii
+    display_name text NOT NULL   --< pista:meta pii note='shown on the profile page'
+);
+```
+
+See [Postfix directives](../reference/directives.md#postfix-directives) for where this form can go.
 
 Each item is `key=value`. Every value is a string, so `30d` and `true` are kept as written. An item with no value, such as `pii` above, has the empty string as its value. A value with spaces is written in single quotes, as an SQL string literal. Several directive lines before one object add up, so a long list can be split:
 

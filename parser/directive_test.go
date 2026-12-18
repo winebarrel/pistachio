@@ -16,7 +16,7 @@ func TestExtractStmtDirectives(t *testing.T) {
 CREATE TYPE public.new_status AS ENUM ('active', 'inactive');`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Len(t, dirs, 1)
 		assert.Equal(t, "public.old_status", dirs[result.Stmts[0].StmtLocation])
 	})
@@ -28,7 +28,7 @@ CREATE TYPE public.new_status AS ENUM ('active');
 CREATE TABLE public.users (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Len(t, dirs, 2)
 		assert.Equal(t, "public.old_status", dirs[result.Stmts[0].StmtLocation])
 		assert.Equal(t, "public.old_users", dirs[result.Stmts[1].StmtLocation])
@@ -38,7 +38,7 @@ CREATE TABLE public.users (id integer NOT NULL);`
 		sql := `CREATE TABLE public.users (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Empty(t, dirs)
 	})
 
@@ -48,7 +48,7 @@ CREATE TABLE public.users (id integer NOT NULL);`
 CREATE TABLE public.posts (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Len(t, dirs, 1)
 		assert.Equal(t, "public.old_posts", dirs[result.Stmts[1].StmtLocation])
 	})
@@ -59,7 +59,7 @@ CREATE TABLE public.posts (id integer NOT NULL);`
 CREATE TABLE public.posts (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Len(t, dirs, 1)
 		assert.Equal(t, "public.old_posts", dirs[result.Stmts[1].StmtLocation])
 	})
@@ -69,7 +69,7 @@ CREATE TABLE public.posts (id integer NOT NULL);`
 CREATE TABLE public.users (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Equal(t, "public.old_name", dirs[result.Stmts[0].StmtLocation])
 	})
 
@@ -78,7 +78,7 @@ CREATE TABLE public.users (id integer NOT NULL);`
 CREATE TABLE public.users (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Equal(t, "old_name", dirs[result.Stmts[0].StmtLocation])
 	})
 
@@ -87,7 +87,7 @@ CREATE TABLE public.users (id integer NOT NULL);`
 CREATE TABLE public.users (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Empty(t, dirs)
 	})
 
@@ -96,7 +96,7 @@ CREATE TABLE public.users (id integer NOT NULL);`
 CREATE TABLE public.users (id integer NOT NULL);`
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
-		dirs := extractStmtDirectives(sql, result.Stmts)
+		dirs := extractStmtDirectives(sql, result.Stmts, nil)
 		assert.Empty(t, dirs)
 	})
 }
@@ -109,7 +109,7 @@ func TestExtractInlineDirectives_Columns(t *testing.T) {
     display_name text NOT NULL,
     CONSTRAINT users_pkey PRIMARY KEY (id)
 );`
-		dirs := extractInlineDirectives(sql).Columns
+		dirs := extractInlineDirectives(sql, 0, nil).Columns
 		assert.Len(t, dirs, 1)
 		assert.Equal(t, "name", dirs["display_name"])
 	})
@@ -121,7 +121,7 @@ func TestExtractInlineDirectives_Columns(t *testing.T) {
     -- pista:renamed-from name
     display_name text NOT NULL
 );`
-		dirs := extractInlineDirectives(sql).Columns
+		dirs := extractInlineDirectives(sql, 0, nil).Columns
 		assert.Len(t, dirs, 2)
 		assert.Equal(t, "uid", dirs["id"])
 		assert.Equal(t, "name", dirs["display_name"])
@@ -132,7 +132,7 @@ func TestExtractInlineDirectives_Columns(t *testing.T) {
     id integer NOT NULL,
     name text NOT NULL
 );`
-		dirs := extractInlineDirectives(sql).Columns
+		dirs := extractInlineDirectives(sql, 0, nil).Columns
 		assert.Empty(t, dirs)
 	})
 
@@ -141,7 +141,7 @@ func TestExtractInlineDirectives_Columns(t *testing.T) {
     -- pista:renamed-from "Old Name"
     "New Name" text NOT NULL
 );`
-		dirs := extractInlineDirectives(sql).Columns
+		dirs := extractInlineDirectives(sql, 0, nil).Columns
 		assert.Equal(t, "Old Name", dirs["New Name"])
 	})
 
@@ -152,7 +152,7 @@ func TestExtractInlineDirectives_Columns(t *testing.T) {
     new_col text,
     CONSTRAINT users_pkey PRIMARY KEY (id)
 );`
-		dirs := extractInlineDirectives(sql).Columns
+		dirs := extractInlineDirectives(sql, 0, nil).Columns
 		assert.Len(t, dirs, 1)
 		assert.Equal(t, "old_col", dirs["new_col"])
 	})
@@ -166,7 +166,7 @@ func TestExtractInlineDirectives_Constraint(t *testing.T) {
     -- pista:renamed-from users_code_key
     CONSTRAINT users_code_unique UNIQUE (code)
 );`
-	dirs := extractInlineDirectives(sql)
+	dirs := extractInlineDirectives(sql, 0, nil)
 	assert.Empty(t, dirs.Columns)
 	assert.Len(t, dirs.Constraints, 1)
 	assert.Equal(t, "users_code_key", dirs.Constraints["users_code_unique"])
@@ -181,7 +181,7 @@ func TestExtractInlineDirectives_Mixed(t *testing.T) {
     -- pista:renamed-from old_unique
     CONSTRAINT new_unique UNIQUE (display_name)
 );`
-	dirs := extractInlineDirectives(sql)
+	dirs := extractInlineDirectives(sql, 0, nil)
 	assert.Len(t, dirs.Columns, 1)
 	assert.Equal(t, "name", dirs.Columns["display_name"])
 	assert.Len(t, dirs.Constraints, 1)
@@ -198,7 +198,7 @@ func TestExtractInlineDirectives_LeadingComma(t *testing.T) {
     -- pista:renamed-from old_c
     ,CONSTRAINT new_c CHECK (id > 0)
 );`
-	dirs := extractInlineDirectives(sql)
+	dirs := extractInlineDirectives(sql, 0, nil)
 	assert.Equal(t, map[string]string{"name": "old_name", "New Label": "Old Label"}, dirs.Columns)
 	assert.Equal(t, map[string]string{"new_c": "old_c"}, dirs.Constraints)
 }
@@ -218,7 +218,7 @@ func TestExtractInlineDirectives_BlockComment(t *testing.T) {
     -- pista:renamed-from old_con
     /* constraint */ CONSTRAINT new_con CHECK (c > 0)
 );`
-	dirs := extractInlineDirectives(sql)
+	dirs := extractInlineDirectives(sql, 0, nil)
 	assert.Equal(t, map[string]string{"a": "old_a", "b": "old_b"}, dirs.Columns)
 	assert.Equal(t, map[string]string{"c": "c::bigint"}, dirs.RetypeUsing)
 	assert.Equal(t, map[string]bool{"c": true}, dirs.NotNullViaCheck)
@@ -232,7 +232,7 @@ func TestExtractInlineDirectives_RetypeUsing(t *testing.T) {
     -- pista:retype-using status::public.item_status
     status public.item_status NOT NULL
 );`
-		dirs := extractInlineDirectives(sql)
+		dirs := extractInlineDirectives(sql, 0, nil)
 		assert.Equal(t, map[string]string{"status": "status::public.item_status"}, dirs.RetypeUsing)
 		assert.Empty(t, dirs.Columns)
 	})
@@ -243,7 +243,7 @@ func TestExtractInlineDirectives_RetypeUsing(t *testing.T) {
     -- pista:retype-using old_flag <> 0
     "Flag" boolean
 );`
-		dirs := extractInlineDirectives(sql)
+		dirs := extractInlineDirectives(sql, 0, nil)
 		assert.Equal(t, map[string]string{"Flag": "old_flag <> 0"}, dirs.RetypeUsing)
 		assert.Equal(t, map[string]string{"Flag": "old_flag"}, dirs.Columns)
 	})
@@ -254,7 +254,7 @@ func TestExtractInlineDirectives_RetypeUsing(t *testing.T) {
     -- pista:retype-using id::bigint
     CONSTRAINT t_pkey PRIMARY KEY (id)
 );`
-		assert.Empty(t, extractInlineDirectives(sql).RetypeUsing)
+		assert.Empty(t, extractInlineDirectives(sql, 0, nil).RetypeUsing)
 	})
 }
 
@@ -266,7 +266,7 @@ func TestExtractInlineDirectives_NotNullViaCheck(t *testing.T) {
     "Email" text NOT NULL,
     name text NOT NULL
 );`
-		assert.Equal(t, map[string]bool{"Email": true}, extractInlineDirectives(sql).NotNullViaCheck)
+		assert.Equal(t, map[string]bool{"Email": true}, extractInlineDirectives(sql, 0, nil).NotNullViaCheck)
 	})
 
 	t.Run("with renamed-from", func(t *testing.T) {
@@ -275,7 +275,7 @@ func TestExtractInlineDirectives_NotNullViaCheck(t *testing.T) {
     -- pista:not-null-via-check
     email text NOT NULL
 );`
-		dirs := extractInlineDirectives(sql)
+		dirs := extractInlineDirectives(sql, 0, nil)
 		assert.Equal(t, map[string]bool{"email": true}, dirs.NotNullViaCheck)
 		assert.Equal(t, map[string]string{"email": "old_email"}, dirs.Columns)
 	})
@@ -286,7 +286,7 @@ func TestExtractInlineDirectives_NotNullViaCheck(t *testing.T) {
     -- pista:not-null-via-check
     CONSTRAINT t_pkey PRIMARY KEY (id)
 );`
-		assert.Empty(t, extractInlineDirectives(sql).NotNullViaCheck)
+		assert.Empty(t, extractInlineDirectives(sql, 0, nil).NotNullViaCheck)
 	})
 }
 
@@ -316,7 +316,7 @@ func TestExtractInlineDirectives_NotNullViaNotValid(t *testing.T) {
     -- pista:not-null-via-check
     name text NOT NULL
 );`
-	dirs := extractInlineDirectives(sql)
+	dirs := extractInlineDirectives(sql, 0, nil)
 	assert.Equal(t, map[string]bool{"Email": true}, dirs.NotNullViaNotValid)
 	assert.Equal(t, map[string]bool{"name": true}, dirs.NotNullViaCheck)
 }
@@ -359,7 +359,7 @@ func TestExtractInlineDirectives_Backfill(t *testing.T) {
     "Note" text NOT NULL,
     name text NOT NULL
 );`
-		assert.Equal(t, map[string]string{"Note": "''"}, extractInlineDirectives(sql).Backfill)
+		assert.Equal(t, map[string]string{"Note": "''"}, extractInlineDirectives(sql, 0, nil).Backfill)
 	})
 
 	t.Run("with renamed-from", func(t *testing.T) {
@@ -368,7 +368,7 @@ func TestExtractInlineDirectives_Backfill(t *testing.T) {
     -- pista:backfill 0
     n integer NOT NULL
 );`
-		dirs := extractInlineDirectives(sql)
+		dirs := extractInlineDirectives(sql, 0, nil)
 		assert.Equal(t, map[string]string{"n": "0"}, dirs.Backfill)
 		assert.Equal(t, map[string]string{"n": "old_n"}, dirs.Columns)
 	})
@@ -379,7 +379,7 @@ func TestExtractInlineDirectives_Backfill(t *testing.T) {
     -- pista:backfill 0
     CONSTRAINT t_pkey PRIMARY KEY (id)
 );`
-		assert.Empty(t, extractInlineDirectives(sql).Backfill)
+		assert.Empty(t, extractInlineDirectives(sql, 0, nil).Backfill)
 	})
 }
 
@@ -439,13 +439,12 @@ func TestParseSQL_BackfillValueError(t *testing.T) {
 
 // A directive before an element that is not a column is ignored.
 func TestParseSQL_BackfillBeforeTableConstraint(t *testing.T) {
-	result, err := parseSQLWithPublicSchema(`CREATE TABLE public.t (
+	_, err := parseSQLWithPublicSchema(`CREATE TABLE public.t (
     id integer,
     -- pista:backfill 0
     PRIMARY KEY (id)
 );`)
-	require.NoError(t, err)
-	assert.Nil(t, result.Tables.Get("public.t").Columns.Get("id").Backfill)
+	assert.EqualError(t, err, "-- pista:backfill does not apply to a table constraint without a name")
 }
 
 func TestParseSQL_BackfillError(t *testing.T) {
@@ -536,7 +535,7 @@ func TestExtractStmtDirectives_QuotedName(t *testing.T) {
 CREATE TABLE public.users (id integer NOT NULL);`
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
-	dirs := extractStmtDirectives(sql, result.Stmts)
+	dirs := extractStmtDirectives(sql, result.Stmts, nil)
 	assert.Equal(t, `"My Schema"."Old Name"`, dirs[result.Stmts[0].StmtLocation])
 }
 
@@ -578,7 +577,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.Contains(t, stmts[0].SQL, "CREATE OR REPLACE FUNCTION")
@@ -593,7 +592,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, _, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, _, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	// Trailing semicolon should be stripped from check SQL
@@ -607,7 +606,7 @@ GRANT SELECT ON public.users TO readonly_role;`
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.Contains(t, stmts[0].SQL, "GRANT select")
@@ -623,7 +622,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.Contains(t, stmts[0].SQL, "CREATE OR REPLACE FUNCTION")
@@ -641,7 +640,7 @@ CREATE OR REPLACE FUNCTION public.func2() RETURNS void AS $$ BEGIN END; $$ LANGU
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 2)
 	assert.Empty(t, stmts[0].CheckSQL)
@@ -655,7 +654,7 @@ func TestExtractExecuteDirectives_None(t *testing.T) {
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	assert.Empty(t, stmts)
 	assert.Empty(t, skip)
@@ -668,7 +667,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.True(t, stmts[0].First)
@@ -684,7 +683,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, _, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, _, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.True(t, stmts[0].First)
@@ -702,7 +701,7 @@ CREATE OR REPLACE FUNCTION public.f2() RETURNS void AS $$ BEGIN END; $$ LANGUAGE
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, _, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, _, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 2)
 	assert.True(t, stmts[0].First)
@@ -718,7 +717,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, _, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, _, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.True(t, stmts[0].First)
@@ -739,7 +738,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 		result, err := pgast.Parse(sql)
 		require.NoError(t, err)
 
-		_, _, err = extractExecuteDirectives(sql, result.Stmts)
+		_, _, err = extractExecuteDirectives(sql, result.Stmts, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cannot both apply to one statement")
 	}
@@ -754,7 +753,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, _, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, _, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.True(t, stmts[0].First)
@@ -769,7 +768,7 @@ CREATE OR REPLACE FUNCTION public.my_func() RETURNS void AS $$ BEGIN END; $$ LAN
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts)
+	stmts, skip, err := extractExecuteDirectives(sql, result.Stmts, nil)
 	require.NoError(t, err)
 	require.Len(t, stmts, 1)
 	assert.True(t, stmts[0].First)
@@ -801,7 +800,7 @@ CREATE INDEX idx_email ON public.users USING btree (email);`
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	directives := extractConcurrentlyDirectives(sql, result.Stmts)
+	directives := extractConcurrentlyDirectives(sql, result.Stmts, nil)
 	assert.True(t, directives[result.Stmts[0].StmtLocation])
 	assert.False(t, directives[result.Stmts[1].StmtLocation])
 }
@@ -814,7 +813,7 @@ CREATE INDEX idx_name ON public.users USING btree (name);`
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	directives := extractConcurrentlyDirectives(sql, result.Stmts)
+	directives := extractConcurrentlyDirectives(sql, result.Stmts, nil)
 	assert.True(t, directives[result.Stmts[0].StmtLocation])
 }
 
@@ -824,7 +823,7 @@ func TestExtractConcurrentlyDirectives_noDirective(t *testing.T) {
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	directives := extractConcurrentlyDirectives(sql, result.Stmts)
+	directives := extractConcurrentlyDirectives(sql, result.Stmts, nil)
 	assert.Empty(t, directives)
 }
 
@@ -836,7 +835,7 @@ CREATE TABLE public.posts (id integer NOT NULL);`
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	directives := extractBulkAlterDirectives(sql, result.Stmts)
+	directives := extractBulkAlterDirectives(sql, result.Stmts, nil)
 	assert.True(t, directives[result.Stmts[0].StmtLocation])
 	assert.False(t, directives[result.Stmts[1].StmtLocation])
 }
@@ -849,7 +848,7 @@ CREATE TABLE public.users (id integer NOT NULL);`
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	directives := extractBulkAlterDirectives(sql, result.Stmts)
+	directives := extractBulkAlterDirectives(sql, result.Stmts, nil)
 	assert.True(t, directives[result.Stmts[0].StmtLocation])
 }
 
@@ -859,7 +858,7 @@ func TestExtractBulkAlterDirectives_noDirective(t *testing.T) {
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	directives := extractBulkAlterDirectives(sql, result.Stmts)
+	directives := extractBulkAlterDirectives(sql, result.Stmts, nil)
 	assert.Empty(t, directives)
 }
 
@@ -1388,7 +1387,7 @@ CREATE TABLE public.posts (id integer NOT NULL);`
 	result, err := pgast.Parse(sql)
 	require.NoError(t, err)
 
-	directives := extractRefuseHazardDirectives(sql, result.Stmts)
+	directives := extractRefuseHazardDirectives(sql, result.Stmts, nil)
 	assert.Equal(t, []string{"rewrite", "scan", "blocks-writes"}, directives[result.Stmts[0].StmtLocation])
 	assert.Empty(t, directives[result.Stmts[1].StmtLocation])
 }
