@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.94.3] - 2026-12-18
 
 * `pista fmt --align` and `pista dump --align` align the column types in `CREATE TABLE` and composite types, and the comments at the end of the column lines.
 
@@ -1033,7 +1033,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.2...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.3...HEAD
+[1.94.3]: https://github.com/winebarrel/pistachio/compare/v1.94.2...v1.94.3
 [1.94.2]: https://github.com/winebarrel/pistachio/compare/v1.94.1...v1.94.2
 [1.94.1]: https://github.com/winebarrel/pistachio/compare/v1.94.0...v1.94.1
 [1.94.0]: https://github.com/winebarrel/pistachio/compare/v1.93.0...v1.94.0
