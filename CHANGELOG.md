@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.94.2] - 2026-12-18
 
 * A lint rule can have `on: view`, which checks each view and materialized view and reads it as `view`. `-- pista:lint-ignore` before `CREATE VIEW` or `CREATE MATERIALIZED VIEW` turns rules off for the view.
 
@@ -1029,7 +1029,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.1...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.2...HEAD
+[1.94.2]: https://github.com/winebarrel/pistachio/compare/v1.94.1...v1.94.2
 [1.94.1]: https://github.com/winebarrel/pistachio/compare/v1.94.0...v1.94.1
 [1.94.0]: https://github.com/winebarrel/pistachio/compare/v1.93.0...v1.94.0
 [1.93.0]: https://github.com/winebarrel/pistachio/compare/v1.92.4...v1.93.0
