@@ -2,7 +2,34 @@
 
 pistachio reads directives from SQL comments in schema files. A directive is a line comment of the form `-- pista:<name>`, with no space after the colon. It is placed on its own line before the target statement. Blank lines and further comments of either form may come between the two. So a `/* ... */` note above the statement does not separate the directive from it.
 
-A directive that follows code or a `/* ... */` comment on the same line is an error. So is a directive with no statement after it in the same file. A directive never binds to a statement in the next file. A directive written inside a `/* ... */` comment is commented out and does not apply. The parser still checks it, so a typo or a stray argument in it fails the parse instead of passing unnoticed. The parser rejects unknown directive names. A directive placed before a statement that it does not apply to is ignored.
+A directive that follows code or a `/* ... */` comment on the same line is an error. So is a directive with no statement after it in the same file. A directive never binds to a statement in the next file. A directive written inside a `/* ... */` comment is commented out and does not apply. The parser still checks it, so a typo or a stray argument in it fails the parse instead of passing unnoticed. The parser rejects unknown directive names.
+
+Inside a statement, a directive applies to the element written after it: a column or a constraint of `CREATE TABLE`, an attribute of `CREATE TYPE ... AS (...)`, or a value of `CREATE TYPE ... AS ENUM`. A leading comma before the element does not separate the two.
+
+A directive placed before a statement or an element that it does not apply to is an error. So is a directive inside a statement that no element follows, such as one before the closing parenthesis. A statement marked `-- pista:execute` or `-- pista:execute-first` is not managed, so no other directive applies to it.
+
+
+## Postfix directives
+
+A directive can also follow code on the same line, written as `--< pista:<name>`. The `<` marks the form: the directive applies to the element that starts on its line, to the left of it.
+
+```sql
+CREATE TABLE public.users (  --< pista:meta owner=team-a
+    id           bigint NOT NULL,
+    mail_address text NOT NULL,  --< pista:renamed-from email
+    note         text NOT NULL   --< pista:backfill ''
+);
+
+CREATE INDEX users_mail_address_idx ON public.users (mail_address);  --< pista:concurrently
+```
+
+Every directive has this form. It takes the same arguments as the prefix form and applies to the same elements. A statement is the element that starts on its first line, so a postfix directive for `CREATE TABLE` goes after the opening parenthesis. An element written over several lines takes the directive on its first line.
+
+It is an error when no element starts on the line, as on a line that holds only the closing parenthesis, and when more than one does. `CREATE TABLE public.t (id integer);` starts both the table and the column `id`, so a postfix directive cannot follow it. Write the directive before the statement, or split the line.
+
+The postfix directives of an element count after its prefix directives. `meta` and `lint-ignore` add them up. For a directive that takes one argument, such as `renamed-from`, the postfix directive is the one used.
+
+A comment that starts with `--<` and holds no `pista:` directive is an ordinary comment.
 
 | Directive | Arguments | Applies to | Purpose |
 |---|---|---|---|

@@ -495,6 +495,11 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 		return nil, err
 	}
 
+	postfix, err := resolveDirectives(sql, result.Stmts)
+	if err != nil {
+		return nil, err
+	}
+
 	tables := orderedmap.New[string, *model.Table]()
 	views := orderedmap.New[string, *model.View]()
 	enums := orderedmap.New[string, *model.Enum]()
@@ -503,14 +508,14 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 	sequences := orderedmap.New[string, *model.Sequence]()
 	routines := orderedmap.New[string, *model.Routine]()
 
-	stmtDirectives := extractStmtDirectives(sql, result.Stmts)
-	replacesDirectives := extractReplacesDirectives(sql, result.Stmts)
-	concurrentlyDirectives := extractConcurrentlyDirectives(sql, result.Stmts)
-	bulkAlterDirectives := extractBulkAlterDirectives(sql, result.Stmts)
-	ignoreDirectives := extractIgnoreDirectives(sql, result.Stmts)
-	lintIgnoreDirectives := extractLintIgnoreDirectives(sql, result.Stmts)
-	refuseHazardDirectives := extractRefuseHazardDirectives(sql, result.Stmts)
-	metaDirectives, err := extractMetaDirectives(sql, result.Stmts)
+	stmtDirectives := extractStmtDirectives(sql, result.Stmts, postfix)
+	replacesDirectives := extractReplacesDirectives(sql, result.Stmts, postfix)
+	concurrentlyDirectives := extractConcurrentlyDirectives(sql, result.Stmts, postfix)
+	bulkAlterDirectives := extractBulkAlterDirectives(sql, result.Stmts, postfix)
+	ignoreDirectives := extractIgnoreDirectives(sql, result.Stmts, postfix)
+	lintIgnoreDirectives := extractLintIgnoreDirectives(sql, result.Stmts, postfix)
+	refuseHazardDirectives := extractRefuseHazardDirectives(sql, result.Stmts, postfix)
+	metaDirectives, err := extractMetaDirectives(sql, result.Stmts, postfix)
 	if err != nil {
 		return nil, err
 	}
@@ -534,7 +539,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			positions[target] = Position{File: pos.path, Line: pos.line, Column: pos.col}
 		}
 	}
-	executeStmts, executeSkipLocations, err := extractExecuteDirectives(sql, result.Stmts)
+	executeStmts, executeSkipLocations, err := extractExecuteDirectives(sql, result.Stmts, postfix)
 	if err != nil {
 		return nil, err
 	}
@@ -563,7 +568,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 
 			// Extract value-level rename directives from raw SQL
 			rawStmtSQL := stmtRegion(sql, rawStmt)
-			valueDirectives, err := extractEnumValueDirectives(rawStmtSQL)
+			valueDirectives, err := extractEnumValueDirectives(rawStmtSQL, rawStmt.StmtLocation, postfix)
 			if err != nil {
 				return nil, err
 			}
@@ -609,7 +614,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			// composite type body is a column-like list, so the CREATE TABLE
 			// inline-directive scanner applies unchanged.
 			rawStmtSQL := stmtRegion(sql, rawStmt)
-			attrDirectives := extractInlineDirectives(rawStmtSQL)
+			attrDirectives := extractInlineDirectives(rawStmtSQL, rawStmt.StmtLocation, postfix)
 			for _, attr := range compositeType.Attributes {
 				if oldName, ok := attrDirectives.Columns[attr.Name]; ok {
 					attr.RenameFrom = &oldName
@@ -637,7 +642,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 
 			// Extract column/constraint-level directives from raw SQL
 			rawStmtSQL := stmtRegion(sql, rawStmt)
-			inlineDirectives := extractInlineDirectives(rawStmtSQL)
+			inlineDirectives := extractInlineDirectives(rawStmtSQL, rawStmt.StmtLocation, postfix)
 			for colName, oldName := range inlineDirectives.Columns {
 				if col, ok := table.Columns.GetOk(colName); ok {
 					col.RenameFrom = &oldName
@@ -681,11 +686,11 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			}
 			addLintIgnores([]LintTarget{{Kind: LintTable, Table: table.FQTN()}}, lintIgnore)
 			addCreateTablePositions(addPosition, node.GetCreateStmt(), table, stmtOffset)
-			addInlineLintIgnores(addLintIgnores, node.GetCreateStmt(), table, extractInlineLintIgnores(rawStmtSQL, rawStmt.StmtLocation))
+			addInlineLintIgnores(addLintIgnores, node.GetCreateStmt(), table, extractInlineLintIgnores(rawStmtSQL, rawStmt.StmtLocation, postfix))
 			if m := metaDirectives[rawStmt.StmtLocation]; m != nil {
 				meta[MetaObject{Name: table.FQTN()}] = m
 			}
-			inlineMeta, err := extractInlineMeta(rawStmtSQL, rawStmt.StmtLocation)
+			inlineMeta, err := extractInlineMeta(rawStmtSQL, rawStmt.StmtLocation, postfix)
 			if err != nil {
 				return nil, err
 			}
@@ -935,9 +940,6 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			}
 			if err != nil {
 				return nil, err
-			}
-			if renameFrom != "" {
-				return nil, fmt.Errorf("pista:renamed-from is not supported for routines: %s", routine.FQRN())
 			}
 			// The parser sets Ignore itself for a routine it reads but cannot
 			// compare, so this must not clear it.

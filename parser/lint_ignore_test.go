@@ -117,7 +117,6 @@ CREATE TABLE public.t (
   -- pista:lint-ignore a
   -- pista:lint-ignore b
   CreatedAt timestamp,
-  -- pista:lint-ignore c
   CONSTRAINT t_check CHECK (true)
 );`)
 
@@ -158,11 +157,20 @@ CREATE MATERIALIZED VIEW public.mv AS SELECT a FROM public.t;`)
 
 // Before a statement it does not apply to, the directive does nothing.
 func TestLintIgnore_OtherStatement(t *testing.T) {
-	got := parseLintIgnores(t, `
+	_, err := parser.ParseSQLSourcesWithSchema([]parser.Source{{Name: "schema.sql", SQL: `
 -- pista:lint-ignore some-rule
-CREATE TYPE public.mood AS ENUM ('sad', 'happy');`)
+CREATE TYPE public.mood AS ENUM ('sad', 'happy');`}}, "public")
+	assert.ErrorContains(t, err, "-- pista:lint-ignore does not apply to CREATE TYPE ... AS ENUM\n --> schema.sql:2:1")
+}
 
-	assert.Empty(t, got)
+func TestLintIgnore_TableConstraint(t *testing.T) {
+	_, err := parser.ParseSQLSourcesWithSchema([]parser.Source{{Name: "schema.sql", SQL: `
+CREATE TABLE public.t (
+  id int,
+  -- pista:lint-ignore c
+  CONSTRAINT t_check CHECK (true)
+);`}}, "public")
+	assert.ErrorContains(t, err, "-- pista:lint-ignore does not apply to a table constraint\n --> schema.sql:4:3")
 }
 
 func TestPositions(t *testing.T) {

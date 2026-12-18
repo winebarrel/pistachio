@@ -206,7 +206,7 @@ func TestParseSQL_FunctionRenameNotSupported(t *testing.T) {
 		-- pista:renamed-from public.old
 		CREATE FUNCTION public.f() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$;
 	`)
-	assert.ErrorContains(t, err, "pista:renamed-from is not supported for routines")
+	assert.EqualError(t, err, "-- pista:renamed-from does not apply to CREATE FUNCTION or CREATE PROCEDURE")
 }
 
 // A routine pistachio does not manage is warned about and dropped, the same as

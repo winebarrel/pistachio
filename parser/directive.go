@@ -250,13 +250,13 @@ type ExecuteStmt struct {
 // following SQL statement.
 // Returns the execute statements and a set of statement locations to skip
 // during normal parsing.
-func extractExecuteDirectives(rawSQL string, stmts []*pg_query.RawStmt) ([]*ExecuteStmt, map[int32]bool, error) {
+func extractExecuteDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) ([]*ExecuteStmt, map[int32]bool, error) {
 	var executeStmts []*ExecuteStmt
 	skipLocations := make(map[int32]bool)
 
 	for _, stmt := range stmts {
 		loc := stmt.StmtLocation
-		leading := leadingDirectiveText(stmtRegion(rawSQL, stmt))
+		leading := stmtDirectiveText(rawSQL, stmt, postfix)
 
 		// The two directives put the statement on opposite sides of the
 		// managed DDL, so carrying both is a contradiction rather than a
@@ -360,25 +360,25 @@ func normalizeUnqualifiedDirective(s string) string {
 // semicolon, so the leading comments are part of each statement's text and
 // we scan it for the directive.
 // Returns a map from StmtLocation to the old name string.
-func extractStmtDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]string {
-	return extractArgDirectives(renameDirectivePattern, rawSQL, stmts)
+func extractStmtDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32]string {
+	return extractArgDirectives(renameDirectivePattern, rawSQL, stmts, postfix)
 }
 
 // extractReplacesDirectives scans raw SQL for `-- pista:replaces <name>`
 // comments in each statement's leading comment region.
 // Returns a map from StmtLocation to the replaced name.
-func extractReplacesDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]string {
-	return extractArgDirectives(replacesDirectivePattern, rawSQL, stmts)
+func extractReplacesDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32]string {
+	return extractArgDirectives(replacesDirectivePattern, rawSQL, stmts, postfix)
 }
 
 // extractArgDirectives returns, for each statement, the argument of the last
 // directive the pattern matches in its leading comment region.
-func extractArgDirectives(pattern *regexp.Regexp, rawSQL string, stmts []*pg_query.RawStmt) map[int32]string {
+func extractArgDirectives(pattern *regexp.Regexp, rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32]string {
 	directives := make(map[int32]string)
 
 	for _, stmt := range stmts {
 		loc := stmt.StmtLocation
-		leading := leadingDirectiveText(stmtRegion(rawSQL, stmt))
+		leading := stmtDirectiveText(rawSQL, stmt, postfix)
 
 		matches := pattern.FindAllStringSubmatch(leading, -1)
 		if len(matches) > 0 {
@@ -396,32 +396,32 @@ func extractArgDirectives(pattern *regexp.Regexp, rawSQL string, stmts []*pg_que
 // extractConcurrentlyDirectives scans raw SQL for `-- pista:concurrently` comments
 // that appear in each statement's leading comment region.
 // Returns a set of StmtLocations that have the directive.
-func extractConcurrentlyDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]bool {
-	return extractFlagDirectives(concurrentlyDirectivePattern, rawSQL, stmts)
+func extractConcurrentlyDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32]bool {
+	return extractFlagDirectives(concurrentlyDirectivePattern, rawSQL, stmts, postfix)
 }
 
 // extractBulkAlterDirectives scans raw SQL for `-- pista:bulk-alter` comments
 // that appear in each statement's leading comment region.
 // Returns a set of StmtLocations that have the directive.
-func extractBulkAlterDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]bool {
-	return extractFlagDirectives(bulkAlterDirectivePattern, rawSQL, stmts)
+func extractBulkAlterDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32]bool {
+	return extractFlagDirectives(bulkAlterDirectivePattern, rawSQL, stmts, postfix)
 }
 
 // extractIgnoreDirectives scans raw SQL for `-- pista:ignore` comments that
 // appear in each statement's leading comment region.
 // Returns a set of StmtLocations that have the directive.
-func extractIgnoreDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32]bool {
-	return extractFlagDirectives(ignoreDirectivePattern, rawSQL, stmts)
+func extractIgnoreDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32]bool {
+	return extractFlagDirectives(ignoreDirectivePattern, rawSQL, stmts, postfix)
 }
 
 // extractLintIgnoreDirectives scans each statement's leading comment region
 // for `-- pista:lint-ignore <rule>...` comments. Every such line counts.
 // Returns a map from StmtLocation to the rule names.
-func extractLintIgnoreDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32][]string {
+func extractLintIgnoreDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32][]string {
 	directives := make(map[int32][]string)
 
 	for _, stmt := range stmts {
-		leading := leadingDirectiveText(stmtRegion(rawSQL, stmt))
+		leading := stmtDirectiveText(rawSQL, stmt, postfix)
 		for _, m := range lintIgnoreDirectivePattern.FindAllStringSubmatch(leading, -1) {
 			directives[stmt.StmtLocation] = append(directives[stmt.StmtLocation], lintIgnoreNames(m[1])...)
 		}
@@ -434,11 +434,11 @@ func extractLintIgnoreDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[i
 // region for `-- pista:refuse-hazard <kind>...` comments. Every such line
 // counts, and a kind named twice is kept once.
 // Returns a map from StmtLocation to the kinds.
-func extractRefuseHazardDirectives(rawSQL string, stmts []*pg_query.RawStmt) map[int32][]string {
+func extractRefuseHazardDirectives(rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32][]string {
 	directives := make(map[int32][]string)
 
 	for _, stmt := range stmts {
-		leading := leadingDirectiveText(stmtRegion(rawSQL, stmt))
+		leading := stmtDirectiveText(rawSQL, stmt, postfix)
 		for _, m := range refuseHazardDirectivePattern.FindAllStringSubmatch(leading, -1) {
 			for _, kind := range splitHazardKinds(m[1]) {
 				if !slices.Contains(directives[stmt.StmtLocation], kind) {
@@ -486,12 +486,12 @@ func splitRuleNames(s string) []string {
 // extractFlagDirectives scans raw SQL for argument-less directive comments
 // matching pattern in each statement's leading comment region.
 // Returns a set of StmtLocations that have the directive.
-func extractFlagDirectives(pattern *regexp.Regexp, rawSQL string, stmts []*pg_query.RawStmt) map[int32]bool {
+func extractFlagDirectives(pattern *regexp.Regexp, rawSQL string, stmts []*pg_query.RawStmt, postfix map[int][]postfixComment) map[int32]bool {
 	directives := make(map[int32]bool)
 
 	for _, stmt := range stmts {
 		loc := stmt.StmtLocation
-		leading := leadingDirectiveText(stmtRegion(rawSQL, stmt))
+		leading := stmtDirectiveText(rawSQL, stmt, postfix)
 
 		if pattern.MatchString(leading) {
 			directives[loc] = true
@@ -619,9 +619,12 @@ type inlineDirectives struct {
 // `-- pista:renamed-from <old_name>`, `-- pista:retype-using <expression>`,
 // `-- pista:not-null-via-check`, `-- pista:not-null-via-not-valid` and
 // `-- pista:backfill <value>` directives that appear on lines immediately before
-// column or constraint definitions. retype-using, not-null-via-check,
-// not-null-via-not-valid and backfill apply to a column only.
-func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
+// column or constraint definitions, or after them on the same line with --<.
+// retype-using, not-null-via-check, not-null-via-not-valid and backfill apply
+// to a column only. base is the offset of rawCreateTableSQL in the parsed
+// input, and postfix holds the postfix directives by the offset of their
+// element.
+func extractInlineDirectives(rawCreateTableSQL string, base int32, postfix map[int][]postfixComment) *inlineDirectives {
 	result := &inlineDirectives{
 		Columns:            make(map[string]string),
 		Constraints:        make(map[string]string),
@@ -641,46 +644,59 @@ func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 	if parenIdx < 0 {
 		return result
 	}
-	body := rawCreateTableSQL[parenIdx:]
-	lines := strings.Split(body, "\n")
 
 	var pendingRename, pendingRetype, pendingBackfill string
 	var pendingNotNull, pendingNotValid bool
-	for _, line := range lines {
+	// read takes a directive line into the pending directives and reports
+	// whether it held one.
+	read := func(line string) bool {
+		if m := renameDirectivePattern.FindStringSubmatch(line); m != nil {
+			pendingRename = normalizeUnqualifiedDirective(m[1])
+			return true
+		}
+		if m := retypeUsingDirectivePattern.FindStringSubmatch(line); m != nil {
+			pendingRetype = m[1]
+			return true
+		}
+		if notNullViaCheckDirectivePattern.MatchString(line) {
+			pendingNotNull = true
+			return true
+		}
+		if notNullViaNotValidDirectivePattern.MatchString(line) {
+			pendingNotValid = true
+			return true
+		}
+		if m := backfillDirectivePattern.FindStringSubmatch(line); m != nil {
+			pendingBackfill = m[1]
+			return true
+		}
+		// Read by extractInlineLintIgnores.
+		return lintIgnoreDirectivePattern.MatchString(line)
+	}
+
+	offset := parenIdx
+	for _, line := range strings.SplitAfter(rawCreateTableSQL[parenIdx:], "\n") {
+		lineStart := offset
+		offset += len(line)
+
+		if read(line) {
+			continue
+		}
+
 		// A leading comma belongs to the previous element, so the name that
 		// follows it is the one the directive renames.
 		trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), ","))
 		// A block comment before the element is not the element.
 		trimmed = strings.TrimSpace(trimmed[findLeadingCommentEnd(trimmed):])
 
-		if m := renameDirectivePattern.FindStringSubmatch(line); m != nil {
-			pendingRename = normalizeUnqualifiedDirective(m[1])
-			continue
-		}
-		if m := retypeUsingDirectivePattern.FindStringSubmatch(line); m != nil {
-			pendingRetype = m[1]
-			continue
-		}
-		if notNullViaCheckDirectivePattern.MatchString(line) {
-			pendingNotNull = true
-			continue
-		}
-		if notNullViaNotValidDirectivePattern.MatchString(line) {
-			pendingNotValid = true
-			continue
-		}
-		if m := backfillDirectivePattern.FindStringSubmatch(line); m != nil {
-			pendingBackfill = m[1]
-			continue
-		}
-		// Read by extractInlineLintIgnores.
-		if lintIgnoreDirectivePattern.MatchString(line) {
-			continue
-		}
-
 		// Blank lines and other comments keep the pending directives.
 		if trimmed == "" || strings.HasPrefix(trimmed, "--") {
 			continue
+		}
+		if at := elementOffset(line, int(base)+lineStart); at >= 0 {
+			for _, c := range postfix[at] {
+				read(c.text)
+			}
 		}
 		if pendingRename != "" || pendingRetype != "" || pendingNotNull || pendingNotValid || pendingBackfill != "" {
 			upper := strings.ToUpper(trimmed)
@@ -723,8 +739,9 @@ func extractInlineDirectives(rawCreateTableSQL string) *inlineDirectives {
 // for -- pista:lint-ignore lines. It maps the offset of the element that
 // follows to the rule names, so the parser can match the directive to a
 // column or a constraint by where it is written, whatever its name. base is
-// the offset of rawCreateTableSQL in the parsed input.
-func extractInlineLintIgnores(rawCreateTableSQL string, base int32) map[int32][]string {
+// the offset of rawCreateTableSQL in the parsed input, and postfix holds the
+// postfix directives by the offset of their element.
+func extractInlineLintIgnores(rawCreateTableSQL string, base int32, postfix map[int][]postfixComment) map[int32][]string {
 	result := make(map[int32][]string)
 	if !strings.Contains(rawCreateTableSQL, "pista:") {
 		return result
@@ -751,8 +768,14 @@ func extractInlineLintIgnores(rawCreateTableSQL string, base int32) map[int32][]
 		if strings.TrimSpace(trimmed) == "" || strings.HasPrefix(trimmed, "--") {
 			continue
 		}
+		at := base + int32(lineStart+len(line)-len(trimmed))
+		for _, c := range postfix[int(at)] {
+			if m := lintIgnoreDirectivePattern.FindStringSubmatch(c.text); m != nil {
+				pending = append(pending, lintIgnoreNames(m[1])...)
+			}
+		}
 		if len(pending) > 0 {
-			result[base+int32(lineStart+len(line)-len(trimmed))] = pending
+			result[at] = pending
 			pending = nil
 		}
 	}
@@ -765,8 +788,10 @@ func extractInlineLintIgnores(rawCreateTableSQL string, base int32) map[int32][]
 // literal. The statement is tokenized with the pg_query lexer, so any literal
 // form (escapes, dollar quoting, multi-line) is recognized. The old value may
 // be written as a quoted literal or bare. Returns a map from value index to
-// old value.
-func extractEnumValueDirectives(rawCreateEnumSQL string) (map[int]string, error) {
+// old value. A postfix directive after a value on its line counts too. base is
+// the offset of rawCreateEnumSQL in the parsed input, and postfix holds the
+// postfix directives by the offset of their element.
+func extractEnumValueDirectives(rawCreateEnumSQL string, base int32, postfix map[int][]postfixComment) (map[int]string, error) {
 	result := make(map[int]string)
 
 	scan, err := pg_query.Scan(rawCreateEnumSQL)
@@ -794,6 +819,12 @@ func extractEnumValueDirectives(rawCreateEnumSQL string) (map[int]string, error)
 				hasPending = true
 			}
 		case pg_query.Token_SCONST, pg_query.Token_USCONST:
+			for _, c := range postfix[int(base+tok.Start)] {
+				if m := renameDirectivePattern.FindStringSubmatch(c.text); m != nil {
+					pending = unquoteEnumLiteral(strings.TrimSpace(m[1]))
+					hasPending = true
+				}
+			}
 			if hasPending {
 				result[valueIdx] = pending
 				hasPending = false
