@@ -171,6 +171,19 @@ In Zed, set an external formatter for SQL in `settings.json`:
 }
 ```
 
+VS Code has no setting for an external formatter of its own. With the [Custom Local Formatters](https://marketplace.visualstudio.com/items?itemName=jkillian.custom-local-formatters) extension, set the command for SQL in `settings.json`:
+
+```json
+{
+  "customLocalFormatters.formatters": [
+    { "command": "pista fmt -", "languages": ["sql"] }
+  ],
+  "[sql]": {
+    "editor.defaultFormatter": "jkillian.custom-local-formatters"
+  }
+}
+```
+
 In Vim, set `formatprg`, then format the buffer with `gggqG`. Vim does not check the exit status, so input that does not parse is replaced with the error message. Undo it with `u`:
 
 ```vim
