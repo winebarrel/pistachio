@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* A lint rule can have `on: view`, which checks each view and materialized view and reads it as `view`. `-- pista:lint-ignore` before `CREATE VIEW` or `CREATE MATERIALIZED VIEW` turns rules off for the view.
+
 ## [1.94.1] - 2026-12-18
 
 * In `-- pista:meta`, an item that starts with `--` begins a comment that runs to the end of the line. `-- pista:meta owner=team-a -- note` used to give the keys `--` and `note` as well, each with the empty value.

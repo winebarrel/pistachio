@@ -158,4 +158,14 @@ rules:
     message: the owner is not a known team
 ```
 
-Lint rules check tables, columns, indexes and foreign keys. The metadata of a view is in `doc.views`, which every rule can read. See [Linting schema files](linting.md) for how to write and run rules.
+A rule with `on: view` reads the metadata of a view or a materialized view:
+
+```yaml
+rules:
+  - name: view-owner
+    on: view
+    assert: '"owner" in view.meta'
+    message: the view has no owner
+```
+
+See [Linting schema files](linting.md) for how to write and run rules.

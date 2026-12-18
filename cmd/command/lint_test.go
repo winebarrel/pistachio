@@ -58,7 +58,7 @@ func TestLint_Run_Schema(t *testing.T) {
 
 func TestLint_Run_Errors(t *testing.T) {
 	rules := writeSQLFile(t, "rules.yml", lintRules)
-	badRules := writeSQLFile(t, "bad.yml", "rules:\n  - {name: r, on: view, assert: 'true', message: m}\n")
+	badRules := writeSQLFile(t, "bad.yml", "rules:\n  - {name: r, on: sequence, assert: 'true', message: m}\n")
 	schema := writeSQLFile(t, "schema.sql", "create table t (id int);")
 	broken := writeSQLFile(t, "broken.sql", "create table (")
 	runtime := writeSQLFile(t, "runtime.yml", "rules:\n  - {name: r, on: table, assert: 'table.nope', message: m}\n")

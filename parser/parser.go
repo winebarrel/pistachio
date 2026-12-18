@@ -37,7 +37,7 @@ type ParseResult struct {
 	// foreign key written on it, so pista lint checks its names against the
 	// rules of both kinds at once.
 	LintIgnoreDirectives []LintIgnoreDirective `json:"-"`
-	// Positions holds where each table, column, index and foreign key is
+	// Positions holds where each table, column, index, foreign key and view is
 	// declared, for pista lint to report. It is empty for SQL that came from
 	// no file. Like LintIgnores, it is kept out of the model and the document.
 	Positions map[LintTarget]Position `json:"-"`
@@ -91,11 +91,13 @@ const (
 	LintColumn     LintKind = "column"
 	LintIndex      LintKind = "index"
 	LintForeignKey LintKind = "foreign_key"
+	LintView       LintKind = "view"
 )
 
 // LintTarget names one object a lint rule checks. Table is the qualified name
-// of the table, or of the materialized view an index is on. Name is the name
-// of the column, index or foreign key, and empty for a table.
+// of the table or the view, or of the materialized view an index is on. Name
+// is the name of the column, index or foreign key, and empty for a table or a
+// view.
 type LintTarget struct {
 	Kind  LintKind
 	Table string
@@ -712,6 +714,9 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			if m := metaDirectives[rawStmt.StmtLocation]; m != nil {
 				meta[MetaObject{View: true, Name: view.FQVN()}] = m
 			}
+			viewTarget := LintTarget{Kind: LintView, Table: view.FQVN()}
+			addLintIgnores([]LintTarget{viewTarget}, lintIgnore)
+			addPosition(viewTarget, stmtOffset)
 			if err := setUnique(views, view.FQVN(), "view", view, "", stmtOffset); err != nil {
 				return nil, err
 			}
@@ -735,6 +740,9 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 			if m := metaDirectives[rawStmt.StmtLocation]; m != nil {
 				meta[MetaObject{View: true, Name: view.FQVN()}] = m
 			}
+			viewTarget := LintTarget{Kind: LintView, Table: view.FQVN()}
+			addLintIgnores([]LintTarget{viewTarget}, lintIgnore)
+			addPosition(viewTarget, stmtOffset)
 			if err := setUnique(views, view.FQVN(), "materialized view", view, "", stmtOffset); err != nil {
 				return nil, err
 			}

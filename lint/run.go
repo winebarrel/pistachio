@@ -178,10 +178,15 @@ func collectTargets(r *parser.ParseResult, schemas []string) []target {
 	// An index on a materialized view is checked with the view as table.
 	if doc.Views != nil {
 		for fqvn, v := range doc.Views.All() {
-			if v.Ignore || !v.Materialized {
+			if v.Ignore {
 				continue
 			}
 			view, _ := jsonViews[fqvn].(map[string]any)
+			label := "view " + fqvn
+			if v.Materialized {
+				label = "materialized view " + fqvn
+			}
+			add(parser.LintTarget{Kind: parser.LintView, Table: fqvn}, label, map[string]any{"view": view})
 			addIndexes(add, fqvn, view, v.Indexes)
 		}
 	}

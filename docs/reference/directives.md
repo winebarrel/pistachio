@@ -17,7 +17,7 @@ A directive that follows code or a `/* ... */` comment on the same line is an er
 | `concurrently` | none | `CREATE INDEX` | Creates and drops the index with `CONCURRENTLY`. |
 | `bulk-alter` | none | `CREATE TABLE` | Merges the table's `ALTER TABLE` actions into one statement. |
 | `ignore` | none | tables, views, enums, domains, composite types, sequences, routines | Leaves the object unmanaged. |
-| `lint-ignore` | rule names (optional; none means every rule), then ` --` and a reason (optional) | tables, columns, indexes, foreign keys | Turns lint rules off for the object. |
+| `lint-ignore` | rule names (optional; none means every rule), then ` --` and a reason (optional) | tables, columns, indexes, foreign keys, views, materialized views | Turns lint rules off for the object. |
 | `refuse-hazard` | kinds (required) | `CREATE TABLE` | Refuses the plan if it contains a statement of one of the kinds on the table. |
 | `meta` | keys and values (required) | tables, columns, views, materialized views | Attaches keys and values to the object in the `pista parse` document. |
 
@@ -338,6 +338,7 @@ It applies to:
 - the foreign key, before a `FOREIGN KEY` or `CONSTRAINT ... FOREIGN KEY` line inside `CREATE TABLE`
 - the index, before `CREATE INDEX`
 - each foreign key, before `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY`
+- the view, before `CREATE VIEW` or `CREATE MATERIALIZED VIEW`
 
 ```sql
 -- pista:lint-ignore require-primary-key

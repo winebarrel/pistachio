@@ -29,6 +29,7 @@ var variables = map[parser.LintKind][]string{
 	parser.LintColumn:     {"table", "column"},
 	parser.LintIndex:      {"table", "index"},
 	parser.LintForeignKey: {"table", "fk"},
+	parser.LintView:       {"view"},
 }
 
 // must returns v, and panics on an error that only a bug in this package can
