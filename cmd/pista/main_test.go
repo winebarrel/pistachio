@@ -341,7 +341,7 @@ func TestRun_PagerNotStartedWithoutOutput(t *testing.T) {
 // kong refuses them alongside --json. The parser rejects them before a
 // database is reached, so no connection is needed.
 func TestRun_DumpJSONExclusiveFlags(t *testing.T) {
-	for _, flag := range []string{"--split=/tmp", "--no-format", "--explain"} {
+	for _, flag := range []string{"--split=/tmp", "--no-format", "--align", "--explain"} {
 		t.Run(flag, func(t *testing.T) {
 			var stdout bytes.Buffer
 			code, stderr := runCLI(t, &stdout, "dump", "--json", flag)

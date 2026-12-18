@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	pg_query "github.com/pganalyze/pg_query_go/v18"
 	"github.com/winebarrel/pistachio/internal/pgast"
@@ -60,9 +61,16 @@ type region struct {
 	close int
 }
 
+// Options selects the parts of the layout that are off by default.
+type Options struct {
+	// Align lines up the types of a definition list, and the comments that
+	// end its column lines.
+	Align bool
+}
+
 // Format returns sql laid out. It fails when sql does not parse, and when the
 // result would not carry the same tokens as the input.
-func Format(sql string) (string, error) {
+func Format(sql string, opts Options) (string, error) {
 	toks, err := scan(sql)
 	if err != nil {
 		return "", err
@@ -79,14 +87,21 @@ func Format(sql string) (string, error) {
 
 	unquote(sql, toks, stmts)
 	depth := parenDepth(toks)
-	out := render(toks, &layout{
+	l := &layout{
 		regions:    listRegions(toks, stmts, depth),
 		depth:      depth,
 		body:       viewBodies(toks, stmts, depth),
 		stmtStart:  stmtStarts(toks, stmts),
 		stmtLead:   stmtLeads(toks, stmts),
 		routineCon: routineConts(toks, stmts),
-	})
+	}
+	out, places := render(toks, l)
+	if opts.Align {
+		// Where the breaks fall does not depend on the padding, so the first
+		// pass tells how wide each line is and the second one pads it.
+		l.pads = alignPads(toks, stmts, l.regions, places)
+		out, _ = render(toks, l)
+	}
 
 	if err := verify(toks, out); err != nil {
 		return "", err
@@ -531,7 +546,9 @@ func replaceTokens(text string, offset int, toks []*token, sel []int) string {
 			continue
 		}
 		b.WriteString(text[prev:start])
-		b.WriteString(inner)
+		// The quotes may have been all that kept the name apart from the token
+		// next to it. The renderer puts a space there when it is needed.
+		b.WriteString(" " + inner + " ")
 		prev = end
 	}
 
@@ -597,7 +614,8 @@ func stmtLeads(toks []*token, stmts []stmt) []bool {
 
 // layout holds what the renderer needs to know about each token: the
 // definition list it belongs to, its parenthesis depth, whether it sits in a
-// view body, whether it opens a statement, and whether it leads one.
+// view body, whether it opens a statement, whether it leads one, and the extra
+// spaces to write before it, nil when nothing is aligned.
 type layout struct {
 	regions    []*region
 	depth      []int
@@ -605,6 +623,7 @@ type layout struct {
 	stmtStart  []bool
 	stmtLead   []bool
 	routineCon []string
+	pads       []int
 }
 
 // parenFrame remembers where an open parenthesis sits, so the lines inside it
@@ -615,7 +634,9 @@ type parenFrame struct {
 	content  string
 }
 
-func render(toks []*token, l *layout) string {
+// render returns the text and where each token landed in it.
+func render(toks []*token, l *layout) (string, []place) {
+	places := make([]place, len(toks))
 	var lines []string
 	var cur strings.Builder
 	started := false
@@ -625,10 +646,24 @@ func render(toks []*token, l *layout) string {
 	lineIndent := ""
 	var stack []parenFrame
 
+	// col is the width of the line so far. It is added up as the text is
+	// written, since measuring the line at every token would be quadratic in
+	// its length.
+	col := 0
+	write := func(s string) {
+		cur.WriteString(s)
+		if nl := strings.LastIndex(s, "\n"); nl >= 0 {
+			col = 0
+			s = s[nl+1:]
+		}
+		col += utf8.RuneCountInString(s)
+	}
+
 	flush := func() {
 		if started {
 			lines = append(lines, strings.TrimRight(cur.String(), " \t"))
 			cur.Reset()
+			col = 0
 			started = false
 		}
 	}
@@ -638,7 +673,7 @@ func render(toks []*token, l *layout) string {
 		if blank {
 			lines = append(lines, "")
 		}
-		cur.WriteString(indent)
+		write(indent)
 		lineIndent = indent
 		started = true
 	}
@@ -680,6 +715,7 @@ func render(toks []*token, l *layout) string {
 
 	for i, t := range toks {
 		r := l.regions[i]
+		prevEnd := col
 		inList := r != nil && i > r.open && i <= r.close
 		listElem := inList && l.depth[i] == l.depth[r.open]+1
 		// owed marks the comma that still owes the break its element ends
@@ -708,7 +744,7 @@ func render(toks []*token, l *layout) string {
 				newline(indentFor(i, t), t.nl >= 2)
 				pending = false
 			} else if needsSpace(prev, t, l.body[i-1], l.body[i]) {
-				cur.WriteString(" ")
+				write(" ")
 			}
 
 		case tailIndent != nil && t.orig != ";" && (!t.isComment() || t.nl > 0):
@@ -720,11 +756,15 @@ func render(toks []*token, l *layout) string {
 				newline(indentFor(i, t), t.nl >= 2)
 				pending = false
 			} else if needsSpace(prev, t, l.body[i-1], l.body[i]) {
-				cur.WriteString(" ")
+				write(" ")
 			}
 		}
 
-		cur.WriteString(t.out)
+		if l.pads != nil {
+			write(strings.Repeat(" ", l.pads[i]))
+		}
+		places[i] = place{line: len(lines), prevEnd: prevEnd, start: col}
+		write(t.out)
 
 		switch t.orig {
 		case "(":
@@ -755,10 +795,10 @@ func render(toks []*token, l *layout) string {
 	flush()
 
 	if len(lines) == 0 {
-		return ""
+		return "", places
 	}
 
-	return strings.Join(lines, "\n") + "\n"
+	return strings.Join(lines, "\n") + "\n", places
 }
 
 // needsSpace decides the separator between two tokens that share a line. The

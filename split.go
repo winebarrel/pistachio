@@ -12,7 +12,7 @@ import (
 // dump --split names them, and lays each file out the way pista fmt does.
 // The statements keep the text they were written with. An unqualified name
 // gives a file name without a schema, as dump --omit-schema writes.
-func SplitSources(sources []parser.Source) (map[string]string, error) {
+func SplitSources(sources []parser.Source, opts format.Options) (map[string]string, error) {
 	objs, err := parser.SplitObjects(sources)
 	if err != nil {
 		return nil, err
@@ -25,7 +25,7 @@ func SplitSources(sources []parser.Source) (map[string]string, error) {
 		name := uniqueFileName(seen, toFileName(obj.Schema, obj.Name))
 		seen[strings.ToLower(name)] = true
 
-		out, err := format.Format(obj.SQL)
+		out, err := format.Format(obj.SQL, opts)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}

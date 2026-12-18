@@ -15,7 +15,7 @@ pista fmt --split=dir [option...] file...
 
 Without `--strip-renamed-from` and `--dsql-strip-async`, only the whitespace between the tokens changes. A quoted identifier loses its quotes when it means the same without them. A file that does not parse is reported and left unchanged. A file whose result would not have the same tokens as the input is also reported and left unchanged. The other files are still formatted. See [Formatting schema files](../../guides/formatting.md) for the layout rules.
 
-`pista dump` writes its output through the same formatter, so a dump needs no formatting.
+`pista dump` writes its output through the same formatter, so a dump needs no formatting. With `--align`, pass it to both commands.
 
 With `--split`, the input files are not changed. The statements are written to one file per object, each file formatted. A statement goes to the file of the object it defines or changes: `CREATE INDEX`, `ALTER TABLE`, `CREATE TRIGGER`, `CREATE POLICY` and `COMMENT ON` a column, a constraint, a trigger or a policy go to the file of their table, and `ALTER SEQUENCE` to the file of its sequence. `COMMENT ON INDEX` and `ALTER INDEX` go to the file of the table that the index is created on in the input. A statement keeps the comments and directives written before it, and a comment on the line of its semicolon. Overloaded routines share one file. The statements in a file are in the order of the input. A statement that belongs to no object, `SET` or `CREATE EXTENSION` for example, is an error, and so is a file that holds only comments. Then no file is written.
 
@@ -25,6 +25,9 @@ The [general options](index.md#general-options) apply as well.
 
 `--check`
 :   Write nothing. Report the files that are not formatted. Exit with 2 when there is at least one such file and no file failed. The environment variable is `PISTA_FMT_CHECK`.
+
+`--align`
+:   Align the column types in each `CREATE TABLE` and `CREATE TYPE ... AS (...)`, and the comments at the end of the column lines. The environment variable is `PISTA_ALIGN`. See [Aligning columns](../../guides/formatting.md#aligning-columns).
 
 `--split=`*dir*
 :   Write one file per object into *dir* instead of formatting the files in place. This covers each table, view, enum, domain, composite type, sequence and routine. The files are named the way [`pista dump --split`](dump.md) names them, and a file that exists is overwritten. Names that collide are the exception. Overloaded routines share one file, and when a routine and a relation have the same name, the one that comes first in the input gets the name without a suffix. An object whose name is not qualified with a schema gets a file named `<name>.sql`, and is a different object from one that a qualified name gives, even when the schema would be the same. Standard output receives the path of each file written. This option cannot be used with `--check`, and cannot be set from the config file. The config file key `split` applies to `pista dump` only.
@@ -41,7 +44,7 @@ The exit status is 0 when every file was formatted. With `--check`, it is 0 when
 
 ## Environment
 
-`PISTA_FMT_CHECK` is described above. `PISTA_CONFIG` and `PISTA_PAGER` are described under [Commands](index.md#environment).
+`PISTA_FMT_CHECK`, `PISTA_ALIGN` and `PISTA_DSQL_STRIP_ASYNC` are described above. `PISTA_CONFIG` and `PISTA_PAGER` are described under [Commands](index.md#environment).
 
 ## Examples
 

@@ -385,6 +385,28 @@ func TestFmt_Run_DSQLStripAsync(t *testing.T) {
 	assert.Equal(t, path+"\n", buf.String())
 }
 
+// --align applies to the files written in place, to --check and to --split.
+func TestFmt_Run_Align(t *testing.T) {
+	const aligned = "create table public.items (\n    id   integer not null,\n    name text\n);\n"
+	path := writeSQLFile(t, "schema.sql", formattedSQL)
+
+	var buf bytes.Buffer
+	require.ErrorIs(t, (&command.Fmt{Files: []string{path}, Align: true, Check: true}).Run(&buf), command.ErrFormatDiff)
+
+	dir := t.TempDir()
+	require.NoError(t, (&command.Fmt{Files: []string{path}, Align: true, Split: dir}).Run(&buf))
+	got, err := os.ReadFile(filepath.Join(dir, "public.items.sql"))
+	require.NoError(t, err)
+	assert.Equal(t, aligned, string(got))
+
+	require.NoError(t, (&command.Fmt{Files: []string{path}, Align: true}).Run(&buf))
+	got, err = os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, aligned, string(got))
+
+	require.NoError(t, (&command.Fmt{Files: []string{path}, Align: true, Check: true}).Run(&buf))
+}
+
 func TestFmt_Run_Split(t *testing.T) {
 	src := "-- pista:renamed-from old_items\ncreate table items (id integer not null, name text);\ncreate unique index async items_name_idx on items (name);\ncreate table s.tags (id integer);\n"
 	path := writeSQLFile(t, "schema.sql", src)

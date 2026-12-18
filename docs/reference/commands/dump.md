@@ -112,10 +112,13 @@ The [general options](index.md#general-options) apply as well.
 :   Leave out the copy of a parent index on a partition. PostgreSQL creates the copy again when the dump is loaded. An index counts as the copy when it is attached to the parent's index, has the name that PostgreSQL gives the copy, has the definition and the storage parameters of the parent index, and has no comment. Any other partition index is written. This option cannot be used with `--skip-partition-child`. The environment variable is `PISTA_DUMP_OMIT_PARTITION_CHILD_INDEX`.
 
 `--no-format`
-:   Write the layout that the model produces on its own, without the formatter. This option cannot be used with `--json`. The environment variable is `PISTA_NO_FORMAT`.
+:   Write the layout that the model produces on its own, without the formatter. This option cannot be used with `--json` or `--align`. The environment variable is `PISTA_NO_FORMAT`.
+
+`--align`
+:   Align the column types and the comments at the end of the column lines, as [`pista fmt --align`](fmt.md) does. This option cannot be used with `--json` or `--no-format`. The environment variable is `PISTA_ALIGN`.
 
 `--json`
-:   Write JSON instead of SQL, in the shape that [`pista parse`](parse.md) writes. No header is written. This option cannot be used with `--split`, `--no-format` or `--explain`. The environment variable is `PISTA_DUMP_JSON`. See [Parsing schema files](../../guides/parsing.md).
+:   Write JSON instead of SQL, in the shape that [`pista parse`](parse.md) writes. No header is written. This option cannot be used with `--split`, `--no-format`, `--align` or `--explain`. The environment variable is `PISTA_DUMP_JSON`. See [Parsing schema files](../../guides/parsing.md).
 
 `--explain`
 :   Write the size of each table and materialized view after its name in the header comment. Write the size of each index in a comment above it. The sizes are the `pg_class` estimates that `plan --explain` prints. The environment variable is `PISTA_DUMP_EXPLAIN`. See [Sizes in a dump](../../guides/explaining-plans.md#sizes-in-a-dump).

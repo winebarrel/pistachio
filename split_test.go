@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winebarrel/pistachio"
+	"github.com/winebarrel/pistachio/format"
 	"github.com/winebarrel/pistachio/parser"
 )
 
@@ -17,7 +18,7 @@ create table "my table" (id integer);
 create function t() returns integer language sql as $$ select 1 $$;
 create table s.t (id integer);
 create table t (id integer);
-`}})
+`}}, format.Options{})
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string]string{
@@ -30,6 +31,6 @@ create table t (id integer);
 }
 
 func TestSplitSources_Error(t *testing.T) {
-	_, err := pistachio.SplitSources([]parser.Source{{Name: "a.sql", SQL: "set search_path = x;\n"}})
+	_, err := pistachio.SplitSources([]parser.Source{{Name: "a.sql", SQL: "set search_path = x;\n"}}, format.Options{})
 	require.ErrorContains(t, err, "statement belongs to no object")
 }

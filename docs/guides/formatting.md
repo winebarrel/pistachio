@@ -119,6 +119,28 @@ The view keeps the layout that PostgreSQL gave its body. The routine's clauses a
 Line endings are written as newlines, so a file that uses CRLF comes back with LF.
 
 
+## Aligning columns
+
+`--align` aligns the column types in the definition list of `CREATE TABLE` and `CREATE TYPE ... AS (...)`. The comments at the end of the column lines are aligned too.
+
+```bash
+pista fmt --align schema/*.sql
+```
+
+```sql
+CREATE TABLE public.users (
+    id    bigint NOT NULL,                   -- key
+    email varchar(255) DEFAULT 'a' NOT NULL, -- mail
+    note  text,
+    CONSTRAINT users_pkey PRIMARY KEY (id)
+);
+```
+
+Each definition list is aligned on its own. A constraint and a comment after it are not aligned. Neither is a type that starts on another line than its column name, nor a comment that is on another line than the column name. The width is counted in characters.
+
+The option is off by default, and a run without it removes the alignment again. To use it for every run, set `align: true` in the [config file](../reference/configuration.md). `pista dump` reads the same key.
+
+
 ## What it guarantees
 
 A formatted file has the same tokens as the input. `fmt` checks this before writing. When the check fails, it leaves the file unchanged.
@@ -130,6 +152,6 @@ A file that cannot be parsed is reported and left unchanged. The other files on 
 
 ## The relation to dump
 
-`pista dump` writes its output through the same formatter. So a dump needs no formatting, and `fmt` leaves it unchanged. Pass `--no-format` to `dump` to get the layout that the model renders on its own.
+`pista dump` writes its output through the same formatter. So a dump needs no formatting, and `fmt` leaves it unchanged. With `--align`, pass it to both commands. Pass `--no-format` to `dump` to get the layout that the model renders on its own.
 
 Running `fmt` over a hand-written file does not make it identical to a dump of the same schema. It changes the layout, not the spelling of the names or the expressions. Use `dump` for the canonical form.

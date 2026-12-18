@@ -25,17 +25,25 @@ func FuzzFormat(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, sql string) {
-		out, err := format.Format(sql)
-		if err != nil {
-			return
-		}
-
-		again, err := format.Format(out)
-		if err != nil {
-			t.Fatalf("formatted output does not format: %s\ninput: %q\noutput: %q", err, sql, out)
-		}
-		if again != out {
-			t.Fatalf("format is not idempotent\ninput: %q\nfirst: %q\nsecond: %q", sql, out, again)
+		for _, opts := range []format.Options{{}, {Align: true}} {
+			checkFormat(t, sql, opts)
 		}
 	})
+}
+
+func checkFormat(t *testing.T, sql string, opts format.Options) {
+	t.Helper()
+
+	out, err := format.Format(sql, opts)
+	if err != nil {
+		return
+	}
+
+	again, err := format.Format(out, opts)
+	if err != nil {
+		t.Fatalf("formatted output does not format: %s\ninput: %q\noutput: %q", err, sql, out)
+	}
+	if again != out {
+		t.Fatalf("format is not idempotent\ninput: %q\nfirst: %q\nsecond: %q", sql, out, again)
+	}
 }
