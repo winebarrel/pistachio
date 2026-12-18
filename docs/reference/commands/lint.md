@@ -10,7 +10,7 @@ pista lint [option...] file...
 
 ## Description
 
-`pista lint` reads the files with the parser that [`pista plan`](plan.md) uses. It checks each table, column, index and foreign key against the rules in the rule files. No database is read.
+`pista lint` reads the files with the parser that [`pista plan`](plan.md) uses. It checks each table, column, index, foreign key and view against the rules in the rule files. No database is read.
 
 A rule is a [CEL](https://cel.dev/) expression that must be true for every object of one kind. A second, optional expression limits the rule to some of those objects. It reads the object as [`pista parse`](parse.md) writes it in JSON. pistachio has no built-in rules. The repository has rules in [`rules/pgwiki/`](https://github.com/winebarrel/pistachio/tree/main/rules/pgwiki) and [`rules/gitlab/`](https://github.com/winebarrel/pistachio/tree/main/rules/gitlab) to copy and change. See [Linting schema files](../../guides/linting.md) for how to use them and how to write a rule.
 
@@ -23,9 +23,9 @@ schema.sql:12:1: index public.posts_created_idx: duplicate-index: another index 
 schema.sql:9:5: foreign key posts_user_fkey on public.posts: fk-needs-index: no index starts with the columns of the foreign key
 ```
 
-The tables come in the order the files declare them. Each table is followed by its columns, its indexes and its foreign keys. The indexes on materialized views come last. For one object, the rules come in the order they are read.
+The tables come in the order the files declare them. Each table is followed by its columns, its indexes and its foreign keys. The views come last, each followed by its indexes. For one object, the rules come in the order they are read.
 
-A table marked [`-- pista:ignore`](../directives.md#-pistaignore) is not checked, and neither is anything on it. [`-- pista:lint-ignore`](../directives.md#-pistalint-ignore) turns off named rules for one object.
+A table or a view marked [`-- pista:ignore`](../directives.md#-pistaignore) is not checked, and neither is anything on it. [`-- pista:lint-ignore`](../directives.md#-pistalint-ignore) turns off named rules for one object.
 
 ## Options
 

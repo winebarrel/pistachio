@@ -374,6 +374,67 @@ CREATE VIEW public.v AS SELECT a FROM public.t;`)
 	}, got)
 }
 
+// A view rule checks views and materialized views, and reads the view as
+// view. A view marked -- pista:ignore is not checked.
+func TestRun_View(t *testing.T) {
+	got := run(t, `
+rules:
+  - name: v
+    on: view
+    assert: '"owner" in view.meta'
+    message: the view has no owner
+  - name: mv
+    on: view
+    when: view.materialized
+    assert: view.name.startsWith("mv_")
+    message: name it mv_
+`, `
+CREATE TABLE public.t (a int);
+CREATE VIEW public.v AS SELECT a FROM public.t;
+-- pista:meta owner=team-a
+CREATE VIEW public.owned AS SELECT a FROM public.t;
+CREATE MATERIALIZED VIEW public.daily AS SELECT a FROM public.t;
+-- pista:ignore
+CREATE VIEW public.ignored AS SELECT a FROM public.t;
+-- pista:meta owner=team-b
+CREATE MATERIALIZED VIEW public.mv_daily AS SELECT a FROM public.t;`)
+
+	assert.Equal(t, []string{
+		"schema.sql:3:1: view public.v: v: the view has no owner",
+		"schema.sql:6:1: materialized view public.daily: v: the view has no owner",
+		"schema.sql:6:1: materialized view public.daily: mv: name it mv_",
+	}, got)
+}
+
+// -- pista:lint-ignore before a view turns rules off for the view, and not
+// for an index on it.
+func TestRun_LintIgnoreView(t *testing.T) {
+	path := writeFile(t, t.TempDir(), "rules.yml", `
+rules:
+  - {name: no-v, on: view, assert: "false", message: view}
+  - {name: no-i, on: index, assert: "false", message: index}
+`)
+	var stderr bytes.Buffer
+	linter, err := lint.Load([]string{path}, &stderr)
+	require.NoError(t, err)
+
+	violations, err := linter.Run(parse(t, `
+CREATE TABLE public.t (a int);
+-- pista:lint-ignore no-v
+CREATE VIEW public.v AS SELECT a FROM public.t;
+-- pista:lint-ignore no-v, typo
+CREATE MATERIALIZED VIEW public.mv AS SELECT a FROM public.t;
+CREATE INDEX mv_a_idx ON public.mv (a);`), []string{"public"})
+	require.NoError(t, err)
+
+	var got []string
+	for _, v := range violations {
+		got = append(got, v.String())
+	}
+	assert.Equal(t, []string{"schema.sql:7:1: index public.mv_a_idx: no-i: index"}, got)
+	assert.Equal(t, "warning: schema.sql:6:1: materialized view public.mv: -- pista:lint-ignore names no view rule typo\n", stderr.String())
+}
+
 // A comment on a column of a partition child leaves a column entry that
 // holds only the comment. The child declares no columns, so no column rule
 // runs on it.
@@ -895,41 +956,42 @@ func TestLoad_Errors(t *testing.T) {
 		content string
 		want    string
 	}{
-		"no name":               {"rules:\n  - {on: table, assert: 'true', message: m}\n", "a rule has no name"},
-		"a bad kind":            {"rules:\n  - {name: r, on: view, assert: 'true', message: m}\n", `rule r: on must be one of table, column, index or foreign_key, not "view"`},
-		"no assert":             {"rules:\n  - {name: r, on: table, message: m}\n", "rule r: assert is empty"},
-		"no message":            {"rules:\n  - {name: r, on: table, assert: 'true'}\n", "rule r: message is empty"},
-		"an unknown key":        {"rules:\n  - {name: r, on: table, assert: 'true', message: m, level: error}\n", "field level not found"},
-		"a syntax error":        {"rules:\n  - {name: r, on: table, assert: 'table.', message: m}\n", "rule r: assert: ERROR"},
-		"a wrong variable":      {"rules:\n  - {name: r, on: table, assert: 'column.name == \"a\"', message: m}\n", "undeclared reference to 'column'"},
-		"a non-bool assert":     {"rules:\n  - {name: r, on: table, assert: '1 + 1', message: m}\n", "rule r: assert is int, not bool"},
-		"a comma in a name":     {"rules:\n  - {name: 'a,b', on: table, assert: 'true', message: m}\n", `rule name "a,b" has a comma or a space`},
-		"a space in a name":     {"rules:\n  - {name: 'a b', on: table, assert: 'true', message: m}\n", `rule name "a b" has a comma or a space`},
-		"a misspelled key":      {"rule:\n  - {name: r, on: table, assert: 'true', message: m}\n", "field rule not found"},
-		"no rules":              {"", "no rules found in"},
-		"bad yaml":              {"rules: [", "did not find expected"},
-		"a when syntax error":   {"rules:\n  - {name: r, on: table, when: 'table.', assert: 'true', message: m}\n", "rule r: when: ERROR"},
-		"a non-bool when":       {"rules:\n  - {name: r, on: table, when: '1 + 1', assert: 'true', message: m}\n", "rule r: when is int, not bool"},
-		"a wrong when variable": {"rules:\n  - {name: r, on: table, when: 'column.name == \"a\"', assert: 'true', message: m}\n", "undeclared reference to 'column'"},
-		"a let syntax error":    {"rules:\n  - {name: r, on: table, let: [{name: x, expr: 'table.'}], assert: 'true', message: m}\n", "rule r: let x: ERROR"},
-		"no let name":           {"rules:\n  - {name: r, on: table, let: [{expr: '1'}], assert: 'true', message: m}\n", "rule r: a let has no name"},
-		"no let expr":           {"rules:\n  - {name: r, on: table, let: [{name: x}], assert: 'true', message: m}\n", "rule r: let x: expr is empty"},
-		"an unknown let key":    {"rules:\n  - {name: r, on: table, let: [{name: x, expr: '1', type: int}], assert: 'true', message: m}\n", "field type not found"},
-		"a let not a list":      {"rules:\n  - {name: r, on: table, let: {x: '1'}, assert: 'true', message: m}\n", "cannot unmarshal"},
-		"a dashed let name":     {"rules:\n  - {name: r, on: table, let: [{name: 'a-b', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "a-b" is not a CEL identifier`},
-		"a dotted let name":     {"rules:\n  - {name: r, on: table, let: [{name: 'a.b', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "a.b" is not a CEL identifier`},
-		"a root let name":       {"rules:\n  - {name: r, on: table, let: [{name: '.x', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name ".x" is not a CEL identifier`},
-		"a spaced let name":     {"rules:\n  - {name: r, on: table, let: [{name: ' x', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name " x" is not a CEL identifier`},
-		"a let of another rule": {"rules:\n  - {name: a, on: table, let: [{name: x, expr: 'true'}], assert: 'x', message: m}\n  - {name: b, on: table, assert: 'x', message: m}\n", "rule b: assert: ERROR: <input>:1:1: undeclared reference to 'x'"},
-		"a reserved let name":   {"rules:\n  - {name: r, on: table, let: [{name: 'if', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "if" is not a CEL identifier`},
-		"a literal let name":    {"rules:\n  - {name: r, on: table, let: [{name: 'true', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "true" is not a CEL identifier`},
-		"a let named twice":     {"rules:\n  - {name: r, on: table, let: [{name: x, expr: '1'}, {name: x, expr: '2'}], assert: 'true', message: m}\n", "rule r: let x is already defined"},
-		"a let named table":     {"rules:\n  - {name: r, on: table, let: [{name: table, expr: '1'}], assert: 'true', message: m}\n", "rule r: let table is already defined"},
-		"a let named doc":       {"rules:\n  - {name: r, on: column, let: [{name: doc, expr: '1'}], assert: 'true', message: m}\n", "rule r: let doc is already defined"},
-		"a later let":           {"rules:\n  - {name: r, on: table, let: [{name: x, expr: 'y'}, {name: y, expr: '1'}], assert: 'true', message: m}\n", "rule r: let x: ERROR: <input>:1:1: undeclared reference to 'y'"},
-		"a let in when":         {"rules:\n  - {name: r, on: table, let: [{name: x, expr: 'true'}], when: 'x', assert: 'true', message: m}\n", "rule r: when: ERROR: <input>:1:1: undeclared reference to 'x'"},
-		"a non-bool let assert": {"rules:\n  - {name: r, on: table, let: [{name: x, expr: '1'}], assert: 'x', message: m}\n", "rule r: assert is int, not bool"},
-		"two documents":         {"rules:\n  - {name: a, on: table, assert: 'true', message: m}\n---\nrules:\n  - {name: b, on: table, assert: 'true', message: m}\n", "a rule file holds one YAML document"},
+		"no name":                {"rules:\n  - {on: table, assert: 'true', message: m}\n", "a rule has no name"},
+		"a bad kind":             {"rules:\n  - {name: r, on: sequence, assert: 'true', message: m}\n", `rule r: on must be one of table, column, index, foreign_key or view, not "sequence"`},
+		"a table in a view rule": {"rules:\n  - {name: r, on: view, assert: 'table.name == \"a\"', message: m}\n", "undeclared reference to 'table'"},
+		"no assert":              {"rules:\n  - {name: r, on: table, message: m}\n", "rule r: assert is empty"},
+		"no message":             {"rules:\n  - {name: r, on: table, assert: 'true'}\n", "rule r: message is empty"},
+		"an unknown key":         {"rules:\n  - {name: r, on: table, assert: 'true', message: m, level: error}\n", "field level not found"},
+		"a syntax error":         {"rules:\n  - {name: r, on: table, assert: 'table.', message: m}\n", "rule r: assert: ERROR"},
+		"a wrong variable":       {"rules:\n  - {name: r, on: table, assert: 'column.name == \"a\"', message: m}\n", "undeclared reference to 'column'"},
+		"a non-bool assert":      {"rules:\n  - {name: r, on: table, assert: '1 + 1', message: m}\n", "rule r: assert is int, not bool"},
+		"a comma in a name":      {"rules:\n  - {name: 'a,b', on: table, assert: 'true', message: m}\n", `rule name "a,b" has a comma or a space`},
+		"a space in a name":      {"rules:\n  - {name: 'a b', on: table, assert: 'true', message: m}\n", `rule name "a b" has a comma or a space`},
+		"a misspelled key":       {"rule:\n  - {name: r, on: table, assert: 'true', message: m}\n", "field rule not found"},
+		"no rules":               {"", "no rules found in"},
+		"bad yaml":               {"rules: [", "did not find expected"},
+		"a when syntax error":    {"rules:\n  - {name: r, on: table, when: 'table.', assert: 'true', message: m}\n", "rule r: when: ERROR"},
+		"a non-bool when":        {"rules:\n  - {name: r, on: table, when: '1 + 1', assert: 'true', message: m}\n", "rule r: when is int, not bool"},
+		"a wrong when variable":  {"rules:\n  - {name: r, on: table, when: 'column.name == \"a\"', assert: 'true', message: m}\n", "undeclared reference to 'column'"},
+		"a let syntax error":     {"rules:\n  - {name: r, on: table, let: [{name: x, expr: 'table.'}], assert: 'true', message: m}\n", "rule r: let x: ERROR"},
+		"no let name":            {"rules:\n  - {name: r, on: table, let: [{expr: '1'}], assert: 'true', message: m}\n", "rule r: a let has no name"},
+		"no let expr":            {"rules:\n  - {name: r, on: table, let: [{name: x}], assert: 'true', message: m}\n", "rule r: let x: expr is empty"},
+		"an unknown let key":     {"rules:\n  - {name: r, on: table, let: [{name: x, expr: '1', type: int}], assert: 'true', message: m}\n", "field type not found"},
+		"a let not a list":       {"rules:\n  - {name: r, on: table, let: {x: '1'}, assert: 'true', message: m}\n", "cannot unmarshal"},
+		"a dashed let name":      {"rules:\n  - {name: r, on: table, let: [{name: 'a-b', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "a-b" is not a CEL identifier`},
+		"a dotted let name":      {"rules:\n  - {name: r, on: table, let: [{name: 'a.b', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "a.b" is not a CEL identifier`},
+		"a root let name":        {"rules:\n  - {name: r, on: table, let: [{name: '.x', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name ".x" is not a CEL identifier`},
+		"a spaced let name":      {"rules:\n  - {name: r, on: table, let: [{name: ' x', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name " x" is not a CEL identifier`},
+		"a let of another rule":  {"rules:\n  - {name: a, on: table, let: [{name: x, expr: 'true'}], assert: 'x', message: m}\n  - {name: b, on: table, assert: 'x', message: m}\n", "rule b: assert: ERROR: <input>:1:1: undeclared reference to 'x'"},
+		"a reserved let name":    {"rules:\n  - {name: r, on: table, let: [{name: 'if', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "if" is not a CEL identifier`},
+		"a literal let name":     {"rules:\n  - {name: r, on: table, let: [{name: 'true', expr: '1'}], assert: 'true', message: m}\n", `rule r: let name "true" is not a CEL identifier`},
+		"a let named twice":      {"rules:\n  - {name: r, on: table, let: [{name: x, expr: '1'}, {name: x, expr: '2'}], assert: 'true', message: m}\n", "rule r: let x is already defined"},
+		"a let named table":      {"rules:\n  - {name: r, on: table, let: [{name: table, expr: '1'}], assert: 'true', message: m}\n", "rule r: let table is already defined"},
+		"a let named doc":        {"rules:\n  - {name: r, on: column, let: [{name: doc, expr: '1'}], assert: 'true', message: m}\n", "rule r: let doc is already defined"},
+		"a later let":            {"rules:\n  - {name: r, on: table, let: [{name: x, expr: 'y'}, {name: y, expr: '1'}], assert: 'true', message: m}\n", "rule r: let x: ERROR: <input>:1:1: undeclared reference to 'y'"},
+		"a let in when":          {"rules:\n  - {name: r, on: table, let: [{name: x, expr: 'true'}], when: 'x', assert: 'true', message: m}\n", "rule r: when: ERROR: <input>:1:1: undeclared reference to 'x'"},
+		"a non-bool let assert":  {"rules:\n  - {name: r, on: table, let: [{name: x, expr: '1'}], assert: 'x', message: m}\n", "rule r: assert is int, not bool"},
+		"two documents":          {"rules:\n  - {name: a, on: table, assert: 'true', message: m}\n---\nrules:\n  - {name: b, on: table, assert: 'true', message: m}\n", "a rule file holds one YAML document"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := writeFile(t, t.TempDir(), "rules.yml", tc.content)

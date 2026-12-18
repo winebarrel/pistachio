@@ -63,7 +63,7 @@ type letSpec struct {
 }
 
 // kinds lists the values of on, in the order the documentation gives them.
-var kinds = []parser.LintKind{parser.LintTable, parser.LintColumn, parser.LintIndex, parser.LintForeignKey}
+var kinds = []parser.LintKind{parser.LintTable, parser.LintColumn, parser.LintIndex, parser.LintForeignKey, parser.LintView}
 
 // Linter holds the rules that Load read.
 type Linter struct {
@@ -173,7 +173,7 @@ func compileRule(spec ruleSpec, file string, envs map[parser.LintKind]*cel.Env) 
 
 	kind := parser.LintKind(spec.On)
 	if !slices.Contains(kinds, kind) {
-		return nil, fmt.Errorf("%s: on must be one of table, column, index or foreign_key, not %q", where, spec.On)
+		return nil, fmt.Errorf("%s: on must be one of table, column, index, foreign_key or view, not %q", where, spec.On)
 	}
 	if spec.Assert == "" {
 		return nil, fmt.Errorf("%s: assert is empty", where)

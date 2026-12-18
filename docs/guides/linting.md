@@ -100,7 +100,7 @@ A rule has these fields. All of them except `description`, `when` and `let` are 
 :   The name that the output and `-- pista:lint-ignore` use. It must be unique across all the rule files, and it cannot contain a comma or a space.
 
 `on`
-:   The kind of object the rule checks: `table`, `column`, `index` or `foreign_key`.
+:   The kind of object the rule checks: `table`, `column`, `index`, `foreign_key` or `view`. `view` covers materialized views.
 
 `description`
 :   What the rule is for. pistachio does not print it.
@@ -170,6 +170,7 @@ The variables a rule can use depend on `on`:
 | `column` | `table`, `column` |
 | `index` | `table`, `index` |
 | `foreign_key` | `table`, `fk` |
+| `view` | `view` |
 
 Every rule can also use `doc`, the whole document. A rule that uses a variable its kind does not have fails to compile.
 
