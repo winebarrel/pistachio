@@ -261,6 +261,55 @@ CREATE TABLE public.t (
 	}, got)
 }
 
+// The metadata rules in the repository, run over a schema that breaks each
+// of them, and that holds the cases each must leave alone.
+func TestMetaRules(t *testing.T) {
+	linter, err := lint.Load([]string{filepath.Join("..", "rules", "meta")}, &bytes.Buffer{})
+	require.NoError(t, err)
+
+	violations, err := linter.Run(parse(t, `
+-- pista:meta owner=team-a retention=30d
+CREATE TABLE public.users (
+  id bigint NOT NULL,
+  -- pista:meta pii
+  email text NOT NULL,
+  -- pista:meta pii note='shown on the profile page'
+  display_name text NOT NULL,
+  -- pista:meta pi
+  phone text
+);
+COMMENT ON COLUMN public.users.email IS 'login address';
+-- pista:meta retention=1month
+CREATE TABLE public.tags (id bigint NOT NULL);
+-- pista:meta owner=team-b onwer=team-b
+CREATE TABLE public.events (
+  -- pista:meta pii
+  ip inet
+) PARTITION BY LIST (ip);
+CREATE TABLE public.events_1 PARTITION OF public.events FOR VALUES IN ('127.0.0.1');
+-- pista:meta owner=team-a
+CREATE VIEW public.active_users AS SELECT id FROM public.users;
+-- pista:meta retention=1y
+CREATE MATERIALIZED VIEW public.daily AS SELECT id FROM public.users;`), []string{"public"})
+	require.NoError(t, err)
+
+	var got []string
+	for _, v := range violations {
+		got = append(got, v.String())
+	}
+	assert.Equal(t, []string{
+		"schema.sql:8:3: column public.users.display_name: pii-needs-comment: a pii column needs a comment",
+		"schema.sql:10:3: column public.users.phone: known-column-key: the column has a meta key that is not known",
+		"schema.sql:14:1: table public.tags: retention-format: write retention as a number followed by d, w, m or y",
+		"schema.sql:14:1: table public.tags: require-owner: the table has no owner",
+		"schema.sql:16:1: table public.events: known-table-key: the table has a meta key that is not known",
+		"schema.sql:16:1: table public.events: pii-needs-retention: a table with a pii column needs retention",
+		"schema.sql:18:3: column public.events.ip: pii-needs-comment: a pii column needs a comment",
+		"schema.sql:24:1: materialized view public.daily: known-view-key: the view has a meta key that is not known",
+		"schema.sql:24:1: materialized view public.daily: require-view-owner: the view has no owner",
+	}, got)
+}
+
 // The rules from the GitLab database guidelines, run over a schema that breaks
 // each of them, and that holds the cases each must leave alone.
 func TestGitLabRules(t *testing.T) {

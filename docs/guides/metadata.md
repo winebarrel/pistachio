@@ -168,4 +168,4 @@ rules:
     message: the view has no owner
 ```
 
-See [Linting schema files](linting.md) for how to write and run rules.
+[`rules/meta/`](https://github.com/winebarrel/pistachio/tree/main/rules/meta) in the repository has rules like these to copy, including one that reports a key not on a list, to catch a misspelt key. See [Linting schema files](linting.md) for how to write and run rules.

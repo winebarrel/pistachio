@@ -1,0 +1,35 @@
+rules:
+  # Change the lists below to the keys your schema uses. A key that is not on
+  # its list is most likely a typo, such as onwer for owner.
+  - name: known-table-key
+    on: table
+    description: >-
+      -- pista:meta accepts any key, so a misspelt key is kept without a
+      word, and a rule that reads the right key does not see it.
+    assert: table.meta.all(k, k in ["owner", "retention", "note"])
+    message: the table has a meta key that is not known
+
+  - name: known-column-key
+    on: column
+    description: >-
+      -- pista:meta accepts any key, so a misspelt key is kept without a
+      word, and a rule that reads the right key does not see it.
+    assert: column.meta.all(k, k in ["pii", "note"])
+    message: the column has a meta key that is not known
+
+  - name: known-view-key
+    on: view
+    description: >-
+      -- pista:meta accepts any key, so a misspelt key is kept without a
+      word, and a rule that reads the right key does not see it.
+    assert: view.meta.all(k, k in ["owner", "note"])
+    message: the view has a meta key that is not known
+
+  - name: retention-format
+    on: table
+    description: >-
+      A tool that deletes old rows has to read the period, so it is written
+      in one form: a number of days, weeks, months or years, such as 30d.
+    when: '"retention" in table.meta'
+    assert: table.meta.retention.matches("^[1-9][0-9]*[dwmy]$")
+    message: write retention as a number followed by d, w, m or y

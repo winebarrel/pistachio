@@ -1,0 +1,18 @@
+rules:
+  - name: require-owner
+    on: table
+    description: >-
+      The owner is the team to ask before a change to the table, and the
+      team to tell when it breaks.
+    # A partition belongs to its partitioned table.
+    when: table.partition_bound == null
+    assert: '"owner" in table.meta'
+    message: the table has no owner
+
+  - name: require-view-owner
+    on: view
+    description: >-
+      The owner is the team to ask before a change to the view, and the
+      team to tell when it breaks.
+    assert: '"owner" in view.meta'
+    message: the view has no owner

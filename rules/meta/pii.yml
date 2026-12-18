@@ -1,0 +1,18 @@
+rules:
+  - name: pii-needs-comment
+    on: column
+    description: >-
+      A comment says what the personal data is and why it is kept, for the
+      reader of the schema and for a data catalog that reads comments.
+    when: '"pii" in column.meta'
+    assert: column.comment != null
+    message: a pii column needs a comment
+
+  - name: pii-needs-retention
+    on: table
+    description: >-
+      Personal data should be kept no longer than it is needed, so a table
+      that holds it states how long its rows are kept.
+    when: table.columns.exists(c, "pii" in c.meta)
+    assert: '"retention" in table.meta'
+    message: a table with a pii column needs retention
