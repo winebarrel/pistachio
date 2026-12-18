@@ -18,8 +18,7 @@ files from an existing database.
 
 !!! note
     Since 1.81.0, pistachio supports Amazon Aurora DSQL with `--engine dsql`.
-    See [Aurora DSQL](guides/aurora-dsql.md). This should not change how
-    pistachio works with PostgreSQL.
+    See [Aurora DSQL](guides/aurora-dsql.md).
 
 !!! note
     Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar
