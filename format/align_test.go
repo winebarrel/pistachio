@@ -13,6 +13,10 @@ func TestFormat_Align(t *testing.T) {
 		name     string
 		input    string
 		expected string
+		// keepsSpace marks an input that writes two tokens with nothing
+		// between them. Aligning puts a space there, and a run without the
+		// option keeps it, so the result differs from formatting the input.
+		keepsSpace bool
 	}{
 		{
 			name: "types and trailing comments",
@@ -110,6 +114,7 @@ CREATE TABLE b (
     c    int
 );
 `,
+			keepsSpace: true,
 		},
 		{
 			name:  "a quoted type written against its column",
@@ -177,7 +182,7 @@ y', -- d
 			require.NoError(t, err)
 			back, err := format.Format(out, format.Options{})
 			require.NoError(t, err)
-			if tt.name != "the width is the one without the dropped quotes" {
+			if !tt.keepsSpace {
 				assert.Equal(t, plain, back)
 			}
 		})
