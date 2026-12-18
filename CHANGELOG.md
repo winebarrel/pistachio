@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.95.0] - 2026-12-19
 
 * A directive can follow code on the same line, written as `--< pista:<name>`. It applies to the element that starts on its line.
 
@@ -1043,7 +1043,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.94.4...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.95.0...HEAD
+[1.95.0]: https://github.com/winebarrel/pistachio/compare/v1.94.4...v1.95.0
 [1.94.4]: https://github.com/winebarrel/pistachio/compare/v1.94.3...v1.94.4
 [1.94.3]: https://github.com/winebarrel/pistachio/compare/v1.94.2...v1.94.3
 [1.94.2]: https://github.com/winebarrel/pistachio/compare/v1.94.1...v1.94.2
