@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `--align` of `fmt` and `dump` aligns the columns on each side of a blank line separately. A file with a blank line in a definition list may need `pista fmt --align` again.
+
 ## [1.94.3] - 2026-12-18
 
 * `pista fmt --align` and `pista dump --align` align the column types in `CREATE TABLE` and composite types, and the comments at the end of the column lines.

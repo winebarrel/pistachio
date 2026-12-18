@@ -16,7 +16,8 @@ type place struct {
 
 // alignPads returns the number of extra spaces to write before each token so
 // that the types of a definition list line up, and the comments that end its
-// column lines line up as well. Only the columns of a CREATE TABLE or a
+// column lines line up as well. A blank line splits the list into groups that
+// are aligned on their own. Only the columns of a CREATE TABLE or a
 // composite type take part: a constraint is often much longer than a column,
 // and would push every comment out.
 func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) []int {
@@ -35,8 +36,21 @@ func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) [
 		}
 
 		var types, comments []int
-		typePad := make(map[int]int)
+		flush := func() {
+			pad(pads, places, types, nil)
+			typePad := make(map[int]int, len(types))
+			for _, i := range types {
+				typePad[places[i].line] = pads[i]
+			}
+			pad(pads, places, comments, typePad)
+			types, comments = nil, nil
+		}
+
 		for i := lo; i+1 < hi; i++ {
+			// A blank line ends the group, as it does for terraform fmt.
+			if i > lo && places[i].line-places[i-1].line > 1 {
+				flush()
+			}
 			if regions[i] == nil || !starts[toks[i].start] {
 				continue
 			}
@@ -57,11 +71,7 @@ func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) [
 			}
 		}
 
-		pad(pads, places, types, nil)
-		for _, i := range types {
-			typePad[places[i].line] = pads[i]
-		}
-		pad(pads, places, comments, typePad)
+		flush()
 	}
 
 	return pads
