@@ -1,13 +1,13 @@
 init: |
   CREATE TABLE public.users (
       id integer NOT NULL,
-      email text NOT NULL,
+      email text,
       CONSTRAINT users_pkey PRIMARY KEY (id)
   );
 desired: |
   CREATE TABLE public.users (
       id integer NOT NULL,
-      mail_address text NOT NULL,  --< pista:renamed-from email
+      mail_address text,           --< pista:renamed-from email
       note text NOT NULL,          --< pista:backfill ''
       CONSTRAINT users_pkey PRIMARY KEY (id)
   );
@@ -15,7 +15,7 @@ applied: |
   -- public.users
   CREATE TABLE public.users (
       id integer NOT NULL,
-      mail_address text NOT NULL,
+      mail_address text,
       note text NOT NULL,
       CONSTRAINT users_pkey PRIMARY KEY (id)
   );
