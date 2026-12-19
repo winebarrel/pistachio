@@ -14,7 +14,8 @@ CREATE TABLE public.users (
     -- pista:meta pii
     email text NOT NULL,
     -- pista:meta pii note='shown on the profile page'
-    display_name text NOT NULL
+    display_name text NOT NULL,
+    created_at timestamp with time zone NOT NULL
 );
 
 -- pista:meta owner=team-b
@@ -84,6 +85,11 @@ A key given twice to one object is an error. See [-- pista:meta](../reference/di
             "note": "shown on the profile page",
             "pii": ""
           }
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "meta": {}
         }
       ],
       "meta": {
@@ -169,6 +175,7 @@ pista parse schema.sql | jq -r '.tables | to_entries[] | .key as $t | .value.col
 "public.users","id","bigint",false,
 "public.users","email","text",true,
 "public.users","display_name","text",true,
+"public.users","created_at","timestamp with time zone",false,
 ```
 
 A column without a comment has an empty last field.
