@@ -71,6 +71,7 @@ A second `plan` prints `-- No changes`. From then on, edit the file, run `plan`,
 - `plan --out` writes a plan file. `apply-from` runs it later, and refuses to run if the database changed in between. See [Plan files](https://winebarrel.github.io/pistachio/guides/plan-files/).
 - `pista diff --git origin/main...HEAD schema.sql` prints the DDL that a branch would apply. It needs no database. See [Diffing schema files](https://winebarrel.github.io/pistachio/guides/diffing/).
 - `dump --split` writes one file per object, and `pista fmt` formats the files. See [Formatting schema files](https://winebarrel.github.io/pistachio/guides/formatting/).
+- `pista parse` prints the objects that the SQL files declare as JSON. It needs no database. See [Parsing schema files](https://winebarrel.github.io/pistachio/guides/parsing/).
 - pistachio manages tables, columns, constraints, indexes, views, enums, domains, composite types, sequences, triggers, policies and comments. Routines are managed with `--manage-routine`. See [Supported objects](https://winebarrel.github.io/pistachio/reference/objects/).
 
 `CREATE EXTENSION`, `CREATE ROLE` and `GRANT` are out of scope. See [Design and scope](https://winebarrel.github.io/pistachio/about/design/) and [Known limitations](https://winebarrel.github.io/pistachio/about/limitations/).
