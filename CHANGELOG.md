@@ -2,13 +2,15 @@
 
 # Changelog
 
+## [1.95.1] - 2026-12-19
+
+* `pista fmt -` reads the SQL from standard input and writes the formatted SQL to standard output, so an editor can use it as a formatter.
+
 ## [1.95.0] - 2026-12-19
 
 * A directive can follow code on the same line, written as `--< pista:<name>`. It applies to the element that starts on its line.
 
 * A directive written where it applies to nothing is an error. It used to be ignored.
-
-* `pista fmt -` reads the SQL from standard input and writes the formatted SQL to standard output, so an editor can use it as a formatter.
 
 ## [1.94.4] - 2026-12-18
 
@@ -1045,7 +1047,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.95.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.95.1...HEAD
+[1.95.1]: https://github.com/winebarrel/pistachio/compare/v1.95.0...v1.95.1
 [1.95.0]: https://github.com/winebarrel/pistachio/compare/v1.94.4...v1.95.0
 [1.94.4]: https://github.com/winebarrel/pistachio/compare/v1.94.3...v1.94.4
 [1.94.3]: https://github.com/winebarrel/pistachio/compare/v1.94.2...v1.94.3
