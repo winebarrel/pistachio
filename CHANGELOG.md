@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.95.2] - 2026-12-19
 
 * `--align` of `fmt` and `dump` aligns only columns on consecutive lines together. A comment on its own line and a constraint now separate the columns, as a blank line does. A column without a comment at the end of its line separates the comments before it from those after it.
 
@@ -1051,7 +1051,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.95.1...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.95.2...HEAD
+[1.95.2]: https://github.com/winebarrel/pistachio/compare/v1.95.1...v1.95.2
 [1.95.1]: https://github.com/winebarrel/pistachio/compare/v1.95.0...v1.95.1
 [1.95.0]: https://github.com/winebarrel/pistachio/compare/v1.94.4...v1.95.0
 [1.94.4]: https://github.com/winebarrel/pistachio/compare/v1.94.3...v1.94.4
