@@ -30,7 +30,7 @@ func TestFormat_Align(t *testing.T) {
     id    bigint NOT NULL,                   -- key
     email varchar(255) DEFAULT 'a' NOT NULL, -- mail
     note  text,
-    n     int                                -- last
+    n     int -- last
 );
 `,
 		},
@@ -87,7 +87,6 @@ func TestFormat_Align(t *testing.T) {
     -- address
     very_long_column_name text, -- a
     zip integer, -- b
-    CHECK (id > 0),
     x int,
 
     y int
@@ -100,7 +99,6 @@ func TestFormat_Align(t *testing.T) {
     -- address
     very_long_column_name text,    -- a
     zip                   integer, -- b
-    CHECK (id > 0),
     x                     int,
 
     y int
@@ -135,6 +133,69 @@ func TestFormat_Align(t *testing.T) {
        lines */
     x   int,
     yyy int
+);
+`,
+		},
+		{
+			name: "a constraint starts a new group",
+			input: `CREATE TABLE t (
+    id bigint, -- a
+    name varchar(10), -- b
+    CHECK (id > 0),
+    very_long_column_name text, -- c
+    memo text,
+    zip integer, -- d
+    LIKE other,
+    x int
+);
+`,
+			expected: `CREATE TABLE t (
+    id   bigint,      -- a
+    name varchar(10), -- b
+    CHECK (id > 0),
+    very_long_column_name text, -- c
+    memo                  text,
+    zip                   integer, -- d
+    LIKE other,
+    x int
+);
+`,
+		},
+		{
+			name: "a column without a comment splits the comments only",
+			input: `CREATE TABLE t (
+    id int, -- a
+    name varchar(100), -- b
+    long_name text,
+    x int, -- c
+    y bigint -- d
+);
+`,
+			expected: `CREATE TABLE t (
+    id        int,          -- a
+    name      varchar(100), -- b
+    long_name text,
+    x         int,   -- c
+    y         bigint -- d
+);
+`,
+		},
+		{
+			name: "a column over several lines ends the group",
+			input: `CREATE TABLE t (
+    a int,
+    bb int
+        DEFAULT 1,
+    cccc int,
+    d int
+);
+`,
+			expected: `CREATE TABLE t (
+    a  int,
+    bb int
+    DEFAULT 1,
+    cccc int,
+    d    int
 );
 `,
 		},
@@ -231,7 +292,7 @@ y', -- d
     cc /* c */ int, -- cc
     d text DEFAULT 'x
 y', -- d
-    e int           -- e
+    e int -- e
 );
 `,
 		},

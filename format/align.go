@@ -16,10 +16,10 @@ type place struct {
 
 // alignPads returns the number of extra spaces to write before each token so
 // that the types of a definition list line up, and the comments that end its
-// column lines line up as well. A blank line or a comment on a line of its own
-// splits the list into groups that are aligned on their own. Only the columns
-// of a CREATE TABLE or a composite type take part: a constraint is often much
-// longer than a column, and would push every comment out.
+// column lines line up as well. Columns on consecutive lines form a group that
+// is aligned on its own, so a line that starts no column, such as a blank line,
+// a comment or a constraint, ends it. Within a group, a column without a
+// comment splits the comments, but not the types.
 func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) []int {
 	pads := make([]int, len(toks))
 
@@ -35,27 +35,32 @@ func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) [
 			starts[int(def.Location)] = true
 		}
 
-		var types, comments []int
+		var types []int
+		comments := [][]int{nil}
 		flush := func() {
 			pad(pads, places, types, nil)
 			typePad := make(map[int]int, len(types))
 			for _, i := range types {
 				typePad[places[i].line] = pads[i]
 			}
-			pad(pads, places, comments, typePad)
-			types, comments = nil, nil
+			for _, sel := range comments {
+				pad(pads, places, sel, typePad)
+			}
+			types, comments = nil, [][]int{nil}
 		}
 
+		prevLine := 0
 		for i := lo; i+1 < hi; i++ {
-			// A blank line or a comment on a line of its own ends the group.
-			if i > lo && (places[i].line-places[i-1].line > 1 || ownLineComment(toks, places, i)) {
-				flush()
-			}
 			if regions[i] == nil || !starts[toks[i].start] {
 				continue
 			}
 
 			line := places[i].line
+			if line-prevLine > 1 {
+				flush()
+			}
+			prevLine = line
+
 			if places[i+1].line == line && !toks[i+1].isComment() {
 				types = append(types, i+1)
 			}
@@ -67,7 +72,9 @@ func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) [
 			// A token that spans lines leaves the comment on another line
 			// than the column, and the comment is not aligned.
 			if toks[last].isComment() && !spansLines(toks[i:last+1]) {
-				comments = append(comments, last)
+				comments[len(comments)-1] = append(comments[len(comments)-1], last)
+			} else {
+				comments = append(comments, nil)
 			}
 		}
 
@@ -89,14 +96,6 @@ func pad(pads []int, places []place, sel []int, shift map[int]int) {
 	for _, i := range sel {
 		pads[i] = target - places[i].start - shift[places[i].line]
 	}
-}
-
-// ownLineComment reports whether token i is a comment with nothing else on its
-// line. It needs a token on each side of i.
-func ownLineComment(toks []*token, places []place, i int) bool {
-	return toks[i].isComment() &&
-		places[i-1].line < places[i].line &&
-		places[i].line < places[i+1].line
 }
 
 func spansLines(toks []*token) bool {

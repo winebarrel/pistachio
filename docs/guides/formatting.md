@@ -136,7 +136,7 @@ CREATE TABLE public.users (
 );
 ```
 
-Each definition list is aligned on its own, and a blank line or a comment on a line of its own, a directive included, starts a new group:
+Columns on consecutive lines form a group, and each group is aligned on its own. Any other line ends the group: a blank line, a comment or a directive on a line of its own, a constraint, or the second line of a column that takes several. A column without a comment at the end of its line also separates the comments before it from those after it, but not the types:
 
 ```sql
 CREATE TABLE public.users (
