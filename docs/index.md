@@ -17,12 +17,10 @@ makes the database match.
 files from an existing database.
 
 !!! note
-    Since 1.81.0, pistachio supports Amazon Aurora DSQL with `--engine dsql`.
-    See [Aurora DSQL](guides/aurora-dsql.md).
-
-!!! note
-    Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar
-    (pg_query_go v18). See [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md).
+    - Since 1.81.0, pistachio supports Amazon Aurora DSQL with `--engine dsql`.
+      See [Aurora DSQL](guides/aurora-dsql.md).
+    - Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar
+      (pg_query_go v18). See [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md).
 
 !!! tip
     The [playground](https://pistachio-demo.winebarrel.workers.dev) runs
