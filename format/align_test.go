@@ -88,7 +88,6 @@ func TestFormat_Align(t *testing.T) {
     very_long_column_name text, -- a
     zip integer, -- b
     CHECK (id > 0),
-    -- still the same group
     x int,
 
     y int
@@ -102,10 +101,84 @@ func TestFormat_Align(t *testing.T) {
     very_long_column_name text,    -- a
     zip                   integer, -- b
     CHECK (id > 0),
-    -- still the same group
     x                     int,
 
     y int
+);
+`,
+		},
+		{
+			name: "a comment on its own line starts a new group",
+			input: `CREATE TABLE t (
+    -- key
+    id bigint, -- a
+    name varchar(10), -- b
+    -- address
+    -- of the user
+    very_long_column_name text, -- c
+    zip integer, -- d
+    /* two
+       lines */
+    x int,
+    yyy int
+);
+`,
+			expected: `CREATE TABLE t (
+    -- key
+    id   bigint,      -- a
+    name varchar(10), -- b
+    -- address
+    -- of the user
+    very_long_column_name text,    -- c
+    zip                   integer, -- d
+    /* two
+       lines */
+    x   int,
+    yyy int
+);
+`,
+		},
+		{
+			name: "a directive on its own line keeps the group",
+			input: `CREATE TABLE t (
+    id bigint,
+    -- pista:meta pii
+    email text, -- a
+    --pista:renamed-from tel
+    phone_number text, -- b
+    -- see pista:meta
+    n int,
+    -- pista:meta pii
+
+    note text
+);
+`,
+			expected: `CREATE TABLE t (
+    id           bigint,
+    -- pista:meta pii
+    email        text, -- a
+    --pista:renamed-from tel
+    phone_number text, -- b
+    -- see pista:meta
+    n int,
+    -- pista:meta pii
+
+    note text
+);
+`,
+		},
+		{
+			name: "a comment in front of a column on its line keeps the group",
+			input: `CREATE TABLE t (
+    id bigint,
+    /* c */ name text,
+    n int
+);
+`,
+			expected: `CREATE TABLE t (
+    id           bigint,
+    /* c */ name text,
+    n            int
 );
 `,
 		},

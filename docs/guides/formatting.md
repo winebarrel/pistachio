@@ -136,7 +136,7 @@ CREATE TABLE public.users (
 );
 ```
 
-Each definition list is aligned on its own, and a blank line in it starts a new group:
+Each definition list is aligned on its own, and a blank line or a comment on a line of its own starts a new group:
 
 ```sql
 CREATE TABLE public.users (
@@ -144,9 +144,14 @@ CREATE TABLE public.users (
     name text,
 
     postal_code text,
-    city        text
+    city        text,
+    -- contact
+    email text,
+    tel   text
 );
 ```
+
+A [directive](../reference/directives.md) on a line of its own belongs to the column after it and does not start a new group.
 
 A constraint and a comment after it are not aligned. Neither is a type that starts on another line than its column name, nor a comment that is on another line than the column name. The width is counted in characters.
 
