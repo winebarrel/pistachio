@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `--align` of `fmt` and `dump` aligns the columns on each side of a comment on its own line separately, as it does for a blank line. A file with such a comment in a definition list may need `pista fmt --align` again.
+
 ## [1.95.1] - 2026-12-19
 
 * `pista fmt -` reads the SQL from standard input and writes the formatted SQL to standard output, so an editor can use it as a formatter.

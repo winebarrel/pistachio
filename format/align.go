@@ -16,8 +16,8 @@ type place struct {
 
 // alignPads returns the number of extra spaces to write before each token so
 // that the types of a definition list line up, and the comments that end its
-// column lines line up as well. A blank line splits the list into groups that
-// are aligned on their own. Only the columns of a CREATE TABLE or a
+// column lines line up as well. A blank line or a comment on a line of its own
+// splits the list into groups that are aligned on their own. Only the columns of a CREATE TABLE or a
 // composite type take part: a constraint is often much longer than a column,
 // and would push every comment out.
 func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) []int {
@@ -47,8 +47,8 @@ func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) [
 		}
 
 		for i := lo; i+1 < hi; i++ {
-			// A blank line ends the group, as it does for terraform fmt.
-			if i > lo && places[i].line-places[i-1].line > 1 {
+			// A blank line or a comment on a line of its own ends the group.
+			if i > lo && (places[i].line-places[i-1].line > 1 || ownLineComment(toks, places, i)) {
 				flush()
 			}
 			if regions[i] == nil || !starts[toks[i].start] {
@@ -89,6 +89,14 @@ func pad(pads []int, places []place, sel []int, shift map[int]int) {
 	for _, i := range sel {
 		pads[i] = target - places[i].start - shift[places[i].line]
 	}
+}
+
+// ownLineComment reports whether token i is a comment with nothing else on its
+// line. It needs a token on each side of i.
+func ownLineComment(toks []*token, places []place, i int) bool {
+	return toks[i].isComment() &&
+		places[i-1].line < places[i].line &&
+		places[i].line < places[i+1].line
 }
 
 func spansLines(toks []*token) bool {

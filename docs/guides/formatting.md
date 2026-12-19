@@ -136,7 +136,7 @@ CREATE TABLE public.users (
 );
 ```
 
-Each definition list is aligned on its own, and a blank line in it starts a new group:
+Each definition list is aligned on its own, and a blank line or a comment on a line of its own starts a new group:
 
 ```sql
 CREATE TABLE public.users (
@@ -144,7 +144,10 @@ CREATE TABLE public.users (
     name text,
 
     postal_code text,
-    city        text
+    city        text,
+    -- contact
+    email text,
+    tel   text
 );
 ```
 
