@@ -155,7 +155,7 @@ The option is off by default, and a run without it removes the alignment again. 
 
 ## Formatting from an editor
 
-With `-` in place of the files, `pista fmt` reads standard input and writes the formatted SQL to standard output. Most editors can run a formatter this way. When the input does not parse, `pista fmt` writes nothing to standard output and exits with 1. An editor that checks the exit status leaves the buffer as it was.
+With `-` in place of the files, `pista fmt` reads standard input and writes the formatted SQL to standard output. Most editors can run a formatter this way. The examples below pass `--align`. Write the options before `-`, and leave out the ones you do not want. When the input does not parse, `pista fmt` writes nothing to standard output and exits with 1. An editor that checks the exit status leaves the buffer as it was.
 
 In Zed, set an external formatter for SQL in `settings.json`:
 
@@ -164,7 +164,7 @@ In Zed, set an external formatter for SQL in `settings.json`:
   "languages": {
     "SQL": {
       "formatter": {
-        "external": { "command": "pista", "arguments": ["fmt", "-"] }
+        "external": { "command": "pista", "arguments": ["fmt", "--align", "-"] }
       }
     }
   }
@@ -176,7 +176,7 @@ VS Code has no setting for an external formatter of its own. With the [Custom Lo
 ```json
 {
   "customLocalFormatters.formatters": [
-    { "command": "pista fmt -", "languages": ["sql"] }
+    { "command": "pista fmt --align -", "languages": ["sql"] }
   ],
   "[sql]": {
     "editor.defaultFormatter": "jkillian.custom-local-formatters"
@@ -187,10 +187,10 @@ VS Code has no setting for an external formatter of its own. With the [Custom Lo
 In Vim, set `formatprg`, then format the buffer with `gggqG`. Vim does not check the exit status, so input that does not parse is replaced with the error message. Undo it with `u`:
 
 ```vim
-autocmd FileType sql setlocal formatprg=pista\ fmt\ -
+autocmd FileType sql setlocal formatprg=pista\ fmt\ --align\ -
 ```
 
-The editor does not pass a config file. Add the flags you want, such as `--align`, to the command, or set `PISTA_CONFIG` in the editor's environment.
+The editor does not pass a config file. Write the options in the command, as above, or set `PISTA_CONFIG` in the editor's environment.
 
 
 ## What it guarantees
