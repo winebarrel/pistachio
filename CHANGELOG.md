@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-* `--align` of `fmt` and `dump` aligns the columns on each side of a comment on its own line separately, as it does for a blank line. A file with such a comment in a definition list may need `pista fmt --align` again.
+* `--align` of `fmt` and `dump` aligns the columns on each side of a comment on its own line separately, as it does for a blank line. A directive does not separate the columns. A file with such a comment in a definition list may need `pista fmt --align` again.
 
 ## [1.95.1] - 2026-12-19
 

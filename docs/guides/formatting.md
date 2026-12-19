@@ -151,6 +151,8 @@ CREATE TABLE public.users (
 );
 ```
 
+A [directive](../reference/directives.md) on a line of its own belongs to the column after it and does not start a new group.
+
 A constraint and a comment after it are not aligned. Neither is a type that starts on another line than its column name, nor a comment that is on another line than the column name. The width is counted in characters.
 
 The option is off by default, and a run without it removes the alignment again. To use it for every run, set `align: true` in the [config file](../reference/configuration.md). `pista dump` reads the same key.

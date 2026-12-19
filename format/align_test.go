@@ -139,6 +139,35 @@ func TestFormat_Align(t *testing.T) {
 `,
 		},
 		{
+			name: "a directive on its own line keeps the group",
+			input: `CREATE TABLE t (
+    id bigint,
+    -- pista:meta pii
+    email text, -- a
+    --pista:renamed-from tel
+    phone_number text, -- b
+    -- see pista:meta
+    n int,
+    -- pista:meta pii
+
+    note text
+);
+`,
+			expected: `CREATE TABLE t (
+    id           bigint,
+    -- pista:meta pii
+    email        text, -- a
+    --pista:renamed-from tel
+    phone_number text, -- b
+    -- see pista:meta
+    n int,
+    -- pista:meta pii
+
+    note text
+);
+`,
+		},
+		{
 			name: "a comment in front of a column on its line keeps the group",
 			input: `CREATE TABLE t (
     id bigint,
