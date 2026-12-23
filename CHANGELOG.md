@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.96.0] - 2026-12-23
 
 * `--allow-meta-key` of `plan`, `apply`, `diff`, `parse` and `lint` lists the keys that `-- pista:meta` can use. Any other key is an error. `table:`, `column:` or `view:` before a key limits it to that kind of object. Without the option, every key is allowed.
 
@@ -1055,7 +1055,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.95.2...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.96.0...HEAD
+[1.96.0]: https://github.com/winebarrel/pistachio/compare/v1.95.2...v1.96.0
 [1.95.2]: https://github.com/winebarrel/pistachio/compare/v1.95.1...v1.95.2
 [1.95.1]: https://github.com/winebarrel/pistachio/compare/v1.95.0...v1.95.1
 [1.95.0]: https://github.com/winebarrel/pistachio/compare/v1.94.4...v1.95.0
