@@ -179,3 +179,123 @@ CREATE TABLE t (
 		{Name: "public.t", Column: "y"}: {"a": "3"},
 	}, result.Meta)
 }
+
+func TestMetaKey_UnmarshalText(t *testing.T) {
+	for text, want := range map[string]MetaKey{
+		"note":            {Key: "note"},
+		"table:owner":     {On: "table", Key: "owner"},
+		"column:pii":      {On: "column", Key: "pii"},
+		"view:data.owner": {On: "view", Key: "data.owner"},
+	} {
+		t.Run(text, func(t *testing.T) {
+			var got MetaKey
+			require.NoError(t, got.UnmarshalText([]byte(text)))
+			assert.Equal(t, want, got)
+		})
+	}
+
+	for text, want := range map[string]string{
+		"tabel:owner": "tabel:owner: the kind must be table, column or view, not tabel",
+		":owner":      ":owner: the kind must be table, column or view, not empty",
+		"":            "invalid key \"\" (letters, digits, _, . and - only)",
+		"table:":      "invalid key \"\" (letters, digits, _, . and - only)",
+		"owner=a":     "invalid key \"owner=a\" (letters, digits, _, . and - only)",
+		"table:a:b":   "invalid key \"a:b\" (letters, digits, _, . and - only)",
+	} {
+		t.Run("error "+text, func(t *testing.T) {
+			var got MetaKey
+			assert.EqualError(t, got.UnmarshalText([]byte(text)), want)
+		})
+	}
+}
+
+func TestParseSQLSources_AllowedMetaKeys(t *testing.T) {
+	allowed := []MetaKey{
+		{On: "table", Key: "owner"}, {On: "view", Key: "owner"}, {On: "column", Key: "pii"}, {Key: "note"},
+	}
+	tests := []struct {
+		name string
+		sql  string
+		// msg is empty for SQL that parses, and at is the text the error
+		// points at.
+		msg string
+		at  string
+	}{
+		{name: "allowed keys", sql: `-- pista:meta owner=a note=x
+CREATE TABLE t (
+    -- pista:meta pii note=y
+    id int,
+    name text  --< pista:meta pii
+);
+-- pista:meta owner=b note=z
+CREATE VIEW v AS SELECT 1 AS a;
+-- pista:meta owner=b
+CREATE MATERIALIZED VIEW mv AS SELECT 1 AS a;`},
+		{
+			name: "misspelt table key", sql: "-- pista:meta note=x onwer=a\nCREATE TABLE t (id int);",
+			msg: "-- pista:meta: key onwer is not allowed on a table", at: "onwer=a",
+		},
+		{
+			name: "second line", sql: "-- pista:meta note=x\n-- pista:meta onwer=a\nCREATE TABLE t (id int);",
+			msg: "-- pista:meta: key onwer is not allowed on a table", at: "onwer=a",
+		},
+		{
+			name: "case differs", sql: "-- pista:meta Owner=a\nCREATE TABLE t (id int);",
+			msg: "-- pista:meta: key Owner is not allowed on a table", at: "Owner=a",
+		},
+		{
+			name: "column key on a table", sql: "-- pista:meta pii\nCREATE TABLE t (id int);",
+			msg: "-- pista:meta: key pii is not allowed on a table", at: "pii\n",
+		},
+		{
+			name: "table key on a column", sql: "CREATE TABLE t (\n    -- pista:meta owner=a\n    id int\n);",
+			msg: "-- pista:meta: key owner is not allowed on a column", at: "owner=a",
+		},
+		{
+			name: "view", sql: "-- pista:meta pii\nCREATE VIEW v AS SELECT 1 AS a;",
+			msg: "-- pista:meta: key pii is not allowed on a view", at: "pii\n",
+		},
+		{
+			name: "materialized view", sql: "-- pista:meta pii\nCREATE MATERIALIZED VIEW v AS SELECT 1 AS a;",
+			msg: "-- pista:meta: key pii is not allowed on a view", at: "pii\n",
+		},
+		{
+			name: "postfix on a table", sql: "CREATE TABLE t (  --< pista:meta onwer=a\n    id int\n);",
+			msg: "--< pista:meta: key onwer is not allowed on a table", at: "onwer=a",
+		},
+		{
+			name: "postfix on a column", sql: "CREATE TABLE t (\n    id int  --<pista:meta note=x ppi\n);",
+			msg: "--< pista:meta: key ppi is not allowed on a column", at: "ppi\n",
+		},
+		{
+			name: "CRLF", sql: "-- pista:meta owner=a pii\r\nCREATE TABLE t (id int);",
+			msg: "-- pista:meta: key pii is not allowed on a table", at: "pii\r",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := parseSQLWithSchema(tt.sql, "public", nil, allowed...)
+			if tt.msg == "" {
+				require.NoError(t, err)
+				return
+			}
+			located, ok := errors.AsType[*locatedError](err)
+			require.True(t, ok, "%v", err)
+			assert.Equal(t, tt.msg, located.msg)
+			assert.Equal(t, tt.at, tt.sql[located.offset:located.offset+len(tt.at)])
+
+			// With no list, every key is allowed.
+			_, err = parseSQLWithSchema(tt.sql, "public", nil)
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestParseSQLSources_AllowedMetaKeyPosition(t *testing.T) {
+	_, err := ParseSQLSourcesWithSchema([]Source{
+		{Name: "a.sql", SQL: "CREATE TABLE a (id int);\n"},
+		{Name: "b.sql", SQL: "-- pista:meta onwer=a\nCREATE TABLE b (id int);\n"},
+	}, "public", MetaKey{Key: "owner"})
+	require.ErrorContains(t, err, "key onwer is not allowed on a table")
+	assert.ErrorContains(t, err, "b.sql:1:15")
+}

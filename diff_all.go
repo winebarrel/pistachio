@@ -57,7 +57,7 @@ type desiredInput struct {
 // duplicate name is reported without a database, and an exclusive apply does
 // not take its lock before it can read its own input.
 func (client *Client) loadDesiredInput(
-	files []string,
+	files []string, allowedMeta []parser.MetaKey,
 	preSQL, preSQLFile string,
 	concurrentlyPreSQL, concurrentlyPreSQLFile string,
 ) (*desiredInput, error) {
@@ -65,9 +65,9 @@ func (client *Client) loadDesiredInput(
 	var schema *parser.ParseResult
 	var err error
 	if client.Engine.isDSQL() {
-		schema, err = parseStrippingAsync(files, client.Schemas[0])
+		schema, err = parseStrippingAsync(files, client.Schemas[0], allowedMeta...)
 	} else {
-		schema, err = parser.ParseSQLFilesWithSchema(files, client.Schemas[0])
+		schema, err = parser.ParseSQLFilesWithSchema(files, client.Schemas[0], allowedMeta...)
 	}
 	if err != nil {
 		return nil, err

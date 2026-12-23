@@ -630,3 +630,42 @@ func TestRun_SplitInConfigLeavesFmt(t *testing.T) {
 	_, err := os.Stat(dir)
 	assert.True(t, os.IsNotExist(err))
 }
+
+// The list comes from the flag, the environment variable or the config file,
+// and parse and lint check it as plan and apply do.
+func TestRun_AllowMetaKey(t *testing.T) {
+	bad := writeFile(t, "bad.sql", "-- pista:meta onwer=a\nCREATE TABLE public.t (id integer);\n")
+	good := writeFile(t, "good.sql", "-- pista:meta owner=a note=x\nCREATE TABLE public.t (id integer);\n")
+	rules := writeFile(t, "rules.yml", "rules:\n  - {name: r, on: table, assert: 'true', message: m}\n")
+	config := writeFile(t, "pista.yml", "allow-meta-key:\n  - table:owner\n  - note\n")
+	const want = "key onwer is not allowed on a table"
+
+	var out bytes.Buffer
+	for name, args := range map[string][]string{
+		"parse":  {"parse", "--allow-meta-key", "table:owner,note"},
+		"lint":   {"lint", "-r", rules, "--allow-meta-key", "table:owner", "--allow-meta-key", "note"},
+		"config": {"-C", config, "parse"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code, stderr := runCLI(t, &out, append(args, bad)...)
+			assert.Equal(t, 1, code)
+			assert.Contains(t, stderr, want)
+
+			code, stderr = runCLI(t, &out, append(args, good)...)
+			assert.Equal(t, 0, code, stderr)
+		})
+	}
+
+	t.Run("invalid item", func(t *testing.T) {
+		code, stderr := runCLI(t, &out, "parse", "--allow-meta-key", "tabel:owner", good)
+		assert.Equal(t, 80, code)
+		assert.Contains(t, stderr, "the kind must be table, column or view, not tabel")
+	})
+
+	t.Run("environment", func(t *testing.T) {
+		t.Setenv("PISTA_ALLOW_META_KEY", "table:owner,note")
+		code, stderr := runCLI(t, &out, "parse", bad)
+		assert.Equal(t, 1, code)
+		assert.Contains(t, stderr, want)
+	})
+}

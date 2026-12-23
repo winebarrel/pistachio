@@ -16,6 +16,7 @@ import (
 type DiffOptions struct {
 	FilterOptions
 	DropPolicy
+	MetaOptions
 	Files                    []string `arg:"" help:"Paths to the schema SQL files. Without --git, exactly two: the current schema and the desired schema."`
 	Git                      string   `short:"g" env:"PISTA_GIT" placeholder:"RANGE" help:"Read the files from git. A..B compares the two revisions, A...B compares B against its merge base with A, and A alone compares A against the working tree."`
 	DisableIndexConcurrently bool     `xor:"index-concurrently" env:"PISTA_DISABLE_INDEX_CONCURRENTLY" help:"Ignore CONCURRENTLY opt-ins (directive and inline) and emit plain CREATE/DROP INDEX."`
@@ -108,7 +109,8 @@ func (client *Client) Diff(options *DiffOptions) (*PlanResult, error) {
 // diffInput parses the two sides of the diff. Without --git they are the two
 // files on the command line, one per side. With it every file is read at both
 // ends of the range, and the schema of a side is all of its files together,
-// the way plan reads the files of a desired schema.
+// the way plan reads the files of a desired schema. --allow-meta-key applies to
+// the desired side alone, so a diff that corrects a key is not refused.
 func (client *Client) diffInput(options *DiffOptions) (*parser.ParseResult, *parser.ParseResult, error) {
 	if err := options.ValidateFiles(); err != nil {
 		return nil, nil, err
@@ -120,7 +122,7 @@ func (client *Client) diffInput(options *DiffOptions) (*parser.ParseResult, *par
 		if err != nil {
 			return nil, nil, err
 		}
-		desired, err := parser.ParseSQLFilesWithSchema(options.Files[1:], client.Schemas[0])
+		desired, err := parser.ParseSQLFilesWithSchema(options.Files[1:], client.Schemas[0], options.AllowMetaKey...)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -142,7 +144,7 @@ func (client *Client) diffInput(options *DiffOptions) (*parser.ParseResult, *par
 	if err != nil {
 		return nil, nil, err
 	}
-	desired, err := parser.ParseSQLSourcesWithSchema(desiredSources, client.Schemas[0])
+	desired, err := parser.ParseSQLSourcesWithSchema(desiredSources, client.Schemas[0], options.AllowMetaKey...)
 	if err != nil {
 		return nil, nil, err
 	}

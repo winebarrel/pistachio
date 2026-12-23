@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winebarrel/pistachio/parser"
 	"github.com/winebarrel/pistachio/test/testutil"
 )
 
@@ -26,27 +27,28 @@ type planTestCase struct {
 	// MaxPG skips the fixture on a server newer than this major version, for
 	// a shape a later one no longer allows. PostgreSQL 18 rejects an unlogged
 	// partitioned table.
-	MaxPG                    int             `yaml:"max_pg,omitempty"`
-	Count                    *expectedCount  `yaml:"count,omitempty"`
-	DropPolicy               *planDropPolicy `yaml:"drop_policy,omitempty"`
-	DisallowedDrops          string          `yaml:"disallowed_drops,omitempty"`
-	Ignored                  string          `yaml:"ignored,omitempty"`
-	DisableIndexConcurrently bool            `yaml:"disable_index_concurrently,omitempty"`
-	ForceIndexConcurrently   bool            `yaml:"force_index_concurrently,omitempty"`
-	CreateIndexBeforeDrop    bool            `yaml:"create_index_before_drop,omitempty"`
-	BulkAlter                bool            `yaml:"bulk_alter,omitempty"`
-	NotNullViaCheck          bool            `yaml:"not_null_via_check,omitempty"`
-	NotNullViaNotValid       bool            `yaml:"not_null_via_not_valid,omitempty"`
-	AssumeValidated          bool            `yaml:"assume_validated,omitempty"`
-	EvaluateLiterals         bool            `yaml:"evaluate_literals,omitempty"`
-	Include                  []string        `yaml:"include,omitempty"`
-	Exclude                  []string        `yaml:"exclude,omitempty"`
-	Enable                   []string        `yaml:"enable,omitempty"`
-	Disable                  []string        `yaml:"disable,omitempty"`
-	ManageRoutine            bool            `yaml:"manage_routine,omitempty"`
-	ManageStorageParam       bool            `yaml:"manage_storage_param,omitempty"`
-	SkipPartitionChild       bool            `yaml:"skip_partition_child,omitempty"`
-	PreSQL                   string          `yaml:"pre_sql,omitempty"`
+	MaxPG                    int              `yaml:"max_pg,omitempty"`
+	Count                    *expectedCount   `yaml:"count,omitempty"`
+	DropPolicy               *planDropPolicy  `yaml:"drop_policy,omitempty"`
+	DisallowedDrops          string           `yaml:"disallowed_drops,omitempty"`
+	Ignored                  string           `yaml:"ignored,omitempty"`
+	DisableIndexConcurrently bool             `yaml:"disable_index_concurrently,omitempty"`
+	ForceIndexConcurrently   bool             `yaml:"force_index_concurrently,omitempty"`
+	CreateIndexBeforeDrop    bool             `yaml:"create_index_before_drop,omitempty"`
+	BulkAlter                bool             `yaml:"bulk_alter,omitempty"`
+	NotNullViaCheck          bool             `yaml:"not_null_via_check,omitempty"`
+	NotNullViaNotValid       bool             `yaml:"not_null_via_not_valid,omitempty"`
+	AssumeValidated          bool             `yaml:"assume_validated,omitempty"`
+	EvaluateLiterals         bool             `yaml:"evaluate_literals,omitempty"`
+	AllowMetaKey             []parser.MetaKey `yaml:"allow_meta_key,omitempty"`
+	Include                  []string         `yaml:"include,omitempty"`
+	Exclude                  []string         `yaml:"exclude,omitempty"`
+	Enable                   []string         `yaml:"enable,omitempty"`
+	Disable                  []string         `yaml:"disable,omitempty"`
+	ManageRoutine            bool             `yaml:"manage_routine,omitempty"`
+	ManageStorageParam       bool             `yaml:"manage_storage_param,omitempty"`
+	SkipPartitionChild       bool             `yaml:"skip_partition_child,omitempty"`
+	PreSQL                   string           `yaml:"pre_sql,omitempty"`
 	// PreSQLFile holds SQL content; the runner writes it to a temp file and
 	// passes the path to PlanOptions.PreSQLFile.
 	PreSQLFile         string `yaml:"pre_sql_file,omitempty"`
@@ -468,6 +470,7 @@ func TestPlan(t *testing.T) {
 				NotNullViaNotValid:       tc.NotNullViaNotValid,
 				AssumeValidated:          tc.AssumeValidated,
 				EvaluateLiterals:         tc.EvaluateLiterals,
+				AllowMetaKey:             tc.AllowMetaKey,
 				PreSQL:                   tc.PreSQL,
 				PreSQLFile:               preSQLFile,
 				ConcurrentlyPreSQL:       tc.ConcurrentlyPreSQL,

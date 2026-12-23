@@ -376,13 +376,13 @@ func readSQLFile(path string) (string, error) {
 	return string(data), nil
 }
 
-func ParseSQLFilesWithSchema(paths []string, defaultSchema string) (*ParseResult, error) {
+func ParseSQLFilesWithSchema(paths []string, defaultSchema string, allowedMeta ...MetaKey) (*ParseResult, error) {
 	sources, err := ReadSQLFiles(paths)
 	if err != nil {
 		return nil, err
 	}
 
-	return ParseSQLSourcesWithSchema(sources, defaultSchema)
+	return ParseSQLSourcesWithSchema(sources, defaultSchema, allowedMeta...)
 }
 
 // ReadSQLFiles reads the files ParseSQLFilesWithSchema parses, "-" being
@@ -415,7 +415,9 @@ type Source struct {
 // ParseSQLSourcesWithSchema parses SQL that is already in memory, the way
 // ParseSQLFilesWithSchema parses the files it reads. A caller that did not
 // read a file uses it to keep the file name in an error and a warning.
-func ParseSQLSourcesWithSchema(sources []Source, defaultSchema string) (*ParseResult, error) {
+// allowedMeta lists the keys -- pista:meta may use, and allows every key when it
+// is empty.
+func ParseSQLSourcesWithSchema(sources []Source, defaultSchema string, allowedMeta ...MetaKey) (*ParseResult, error) {
 	sqls := make([]string, 0, len(sources))
 	spans := make([]fileSpan, 0, len(sources))
 	offset := 0
@@ -433,7 +435,7 @@ func ParseSQLSourcesWithSchema(sources []Source, defaultSchema string) (*ParseRe
 	if missing >= 0 {
 		return nil, annotateError(&locatedError{msg: "statement must end with a semicolon", offset: missing}, joined, spans)
 	}
-	result, err := parseSQLWithSchema(joined, defaultSchema, spans)
+	result, err := parseSQLWithSchema(joined, defaultSchema, spans, allowedMeta...)
 	if err != nil {
 		return nil, annotateError(err, joined, spans)
 	}
@@ -481,7 +483,7 @@ func unterminatedEnd(sql string) int {
 // into. spans says where each file starts, so a warning can name the file a
 // statement is in. A caller parsing a string passes none, and the warning
 // carries no position.
-func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*ParseResult, error) {
+func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan, allowedMeta ...MetaKey) (*ParseResult, error) {
 	if err := validateDirectives(sql); err != nil {
 		return nil, err
 	}
@@ -495,7 +497,7 @@ func parseSQLWithSchema(sql string, defaultSchema string, spans []fileSpan) (*Pa
 		return nil, err
 	}
 
-	postfix, err := resolveDirectives(sql, result.Stmts)
+	postfix, err := resolveDirectives(sql, result.Stmts, allowedMeta)
 	if err != nil {
 		return nil, err
 	}

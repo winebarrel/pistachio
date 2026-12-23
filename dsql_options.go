@@ -149,7 +149,7 @@ func ValidateDumpEngine(engine Engine, o *DumpOptions) error {
 // parseStrippingAsync parses the desired schema files with the ASYNC of each
 // CREATE INDEX ASYNC blanked out. ASYNC is how DSQL builds an index, not part
 // of its definition, and the plan adds it to every index it creates.
-func parseStrippingAsync(files []string, defaultSchema string) (*parser.ParseResult, error) {
+func parseStrippingAsync(files []string, defaultSchema string, allowedMeta ...parser.MetaKey) (*parser.ParseResult, error) {
 	sources, err := parser.ReadSQLFiles(files)
 	if err != nil {
 		return nil, err
@@ -157,5 +157,5 @@ func parseStrippingAsync(files []string, defaultSchema string) (*parser.ParseRes
 	for i := range sources {
 		sources[i].SQL = dsql.StripAsync(sources[i].SQL)
 	}
-	return parser.ParseSQLSourcesWithSchema(sources, defaultSchema)
+	return parser.ParseSQLSourcesWithSchema(sources, defaultSchema, allowedMeta...)
 }

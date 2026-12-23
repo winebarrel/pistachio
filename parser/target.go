@@ -253,8 +253,9 @@ func isCommentToken(tok *pg_query.ScanToken) bool {
 // starts on its line. It returns the postfix directives by the offset of
 // their element, for the extract functions to read alongside the prefix ones.
 // The caller has checked the prefix directives with validateDirectives and
-// validateDirectivePlacement.
-func resolveDirectives(sql string, stmts []*pg_query.RawStmt) (map[int][]postfixComment, error) {
+// validateDirectivePlacement. allowedMeta lists the keys -- pista:meta may use,
+// and allows every key when it is empty.
+func resolveDirectives(sql string, stmts []*pg_query.RawStmt, allowedMeta []MetaKey) (map[int][]postfixComment, error) {
 	if !strings.Contains(sql, "pista:") {
 		return nil, nil
 	}
@@ -351,6 +352,15 @@ func resolveDirectives(sql string, stmts []*pg_query.RawStmt) (map[int][]postfix
 		}
 		if !applies {
 			return nil, &locatedError{msg: fmt.Sprintf("%s%s does not apply to %s", form, name, targetNames[kind]), offset: start}
+		}
+		if name == "meta" {
+			comment := text
+			if form == "--< pista:" {
+				comment = postfixAsPrefix(text)
+			}
+			if err := checkMetaKeys(comment, form, start, kind, allowedMeta); err != nil {
+				return nil, err
+			}
 		}
 		if stmtStarts[target] {
 			byStmt[target] = append(byStmt[target], stmtDirective{name: name, form: form, offset: start})

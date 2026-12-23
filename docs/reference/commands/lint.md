@@ -37,13 +37,16 @@ The [general options](index.md#general-options) apply as well.
 `-n` *schema*, `--schemas=`*schema*
 :   The schema that qualifies an unqualified name. Only the first value is used. The default is `public`. The environment variable is `PISTA_SCHEMAS`.
 
+`--allow-meta-key=`[*kind*`:`]*key*[,...]
+:   Allow only the given keys in [`-- pista:meta`](../directives.md#-pistameta). *kind* is `table`, `column` or `view`, and limits the key to that kind of object. `view` covers materialized views. A key without *kind* is allowed on all of them. Any other key is an error. Without this option, every key is allowed. The environment variable is `PISTA_ALLOW_META_KEY`. See [Limiting the keys](../../guides/metadata.md#limiting-the-keys).
+
 ## Exit status
 
 The exit status is 0 when no object breaks a rule, and 2 when one does. It is 1 when a file cannot be parsed, or a rule does not compile or fails while it runs. It is 80 on a usage error.
 
 ## Environment
 
-`PISTA_LINT_RULES` and `PISTA_SCHEMAS` are described above. `PISTA_CONFIG` and `PISTA_PAGER` are described under [Commands](index.md#environment).
+`PISTA_LINT_RULES`, `PISTA_SCHEMAS` and `PISTA_ALLOW_META_KEY` are described above. `PISTA_CONFIG` and `PISTA_PAGER` are described under [Commands](index.md#environment).
 
 ## Examples
 

@@ -13,6 +13,7 @@ type Parse struct {
 	// but the parser qualifies an unqualified name with the first entry, the
 	// same way plan and apply read their input.
 	Schemas []string `short:"n" env:"PISTA_SCHEMAS" default:"public" help:"Schema to qualify unqualified names with. Only the first is used."`
+	pistachio.MetaOptions
 }
 
 // AfterApply trims each schema name the way the global option does.
@@ -24,7 +25,7 @@ func (cmd *Parse) AfterApply() error {
 func (cmd *Parse) Run(w io.Writer) error {
 	client := pistachio.NewClient(&pistachio.Options{Schemas: cmd.Schemas})
 
-	result, err := client.ParseSchema(cmd.Files)
+	result, err := client.ParseSchema(cmd.Files, cmd.AllowMetaKey...)
 	if err != nil {
 		return err
 	}

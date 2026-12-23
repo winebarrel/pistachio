@@ -1,0 +1,9 @@
+# A key that is not on the --allow-meta-key list is an error.
+allow_meta_key: ["table:owner", "column:pii"]
+init: ""
+desired: |
+  -- pista:meta onwer=team-a
+  CREATE TABLE public.users (
+      id bigint NOT NULL
+  );
+error: "-- pista:meta: key onwer is not allowed on a table"

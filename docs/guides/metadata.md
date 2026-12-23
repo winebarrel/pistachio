@@ -1,6 +1,6 @@
 # Attaching metadata
 
-`-- pista:meta` attaches keys and values to a table, a column or a view. pistachio itself does not use them. `plan` and `apply` ignore them, and no DDL depends on them. [`pista parse`](../reference/commands/parse.md) writes them in its JSON, and [lint rules](linting.md) can read them there. Typical uses are the team that owns a table, whether a column holds personal data, and how long rows are kept.
+`-- pista:meta` attaches keys and values to a table, a column or a view. pistachio itself does not use them. No DDL depends on them. [`pista parse`](../reference/commands/parse.md) writes them in its JSON, and [lint rules](linting.md) can read them there. Typical uses are the team that owns a table, whether a column holds personal data, and how long rows are kept.
 
 
 ## Writing metadata
@@ -53,6 +53,37 @@ CREATE TABLE public.orders (id bigint NOT NULL);
 ```
 
 A key given twice to one object is an error. See [-- pista:meta](../reference/directives.md#-pistameta) for the full syntax.
+
+
+## Limiting the keys
+
+By default any key is accepted, so a misspelt key is kept without a message. `--allow-meta-key` lists the keys that are allowed, and any other key is an error. `plan`, `apply`, `diff`, `parse` and `lint` take the option. Set it in the [configuration file](../reference/configuration.md) so that every command uses the same list:
+
+```yaml
+# pista.yml
+allow-meta-key:
+  - table:owner
+  - table:retention
+  - view:owner
+  - column:pii
+  - note
+```
+
+`table:`, `column:` or `view:` before a key limits it to that kind of object. `view:` covers materialized views. A key without a kind, such as `note` above, is allowed on all of them. The case of a key matters.
+
+The error points at the key:
+
+```
+-- pista:meta: key onwer is not allowed on a table
+ --> schema.sql:1:15
+  |
+1 | -- pista:meta onwer=team-a
+  |               ^
+```
+
+A key on the wrong kind of object, such as `pii` on a table, is also an error. `diff` checks only the desired schema, so a diff that corrects a key is not refused. `apply-from` reads no schema file and has no such option. `plan --out` has checked the keys by then.
+
+The option checks keys only. To check a value, or to require a key, write a [lint rule](#checking-metadata-with-lint).
 
 
 ## Reading metadata
