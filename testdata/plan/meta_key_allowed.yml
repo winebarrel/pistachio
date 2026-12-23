@@ -1,0 +1,14 @@
+# Every key is on the --allow-meta-key list, so the plan is the usual one.
+allow_meta_key: ["table:owner", "column:pii"]
+init: ""
+desired: |
+  -- pista:meta owner=team-a
+  CREATE TABLE public.users (
+      id bigint NOT NULL,
+      email text NOT NULL  --< pista:meta pii
+  );
+plan: |
+  CREATE TABLE public.users (
+      id bigint NOT NULL,
+      email text NOT NULL
+  );

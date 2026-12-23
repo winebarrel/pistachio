@@ -43,6 +43,7 @@ These options have no variable:
 | `PISTA_NOT_NULL_VIA_NOT_VALID` | `--not-null-via-not-valid` | plan, apply, diff |
 | `PISTA_ASSUME_VALIDATED` | `--assume-validated` | plan, apply, diff |
 | `PISTA_EVALUATE_LITERALS` | `--evaluate-literals` | plan, apply |
+| `PISTA_ALLOW_META_KEY` | `--allow-meta-key` | plan, apply, diff, parse, lint |
 | `PISTA_NO_READ_ONLY` | `--no-read-only` | plan, dump |
 | `PISTA_EXPLAIN` | `--explain` | plan, diff |
 | `PISTA_REFUSE_HAZARD` | `--refuse-hazard` | plan, apply |

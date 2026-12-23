@@ -3,6 +3,7 @@ package parser
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	pg_query "github.com/pganalyze/pg_query_go/v18"
@@ -16,6 +17,60 @@ var metaDirectivePattern = regexp.MustCompile(`(?m)^[ \t]*--[ \t]*pista:meta(?:[
 // contains a space, an equals sign or a quote, so the argument splits without
 // rules for them.
 var metaKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// MetaKey is one key that --allow-meta-key allows. On is the kind of object
+// the key may be written for, table, column or view, and empty for any of
+// them. view covers materialized views.
+type MetaKey struct {
+	On  string
+	Key string
+}
+
+// UnmarshalText reads <key> or <kind>:<key>. A key never contains a colon.
+func (k *MetaKey) UnmarshalText(text []byte) error {
+	on, key, found := strings.Cut(string(text), ":")
+	if !found {
+		on, key = "", on
+	} else if on == "" {
+		return fmt.Errorf("%s: the kind must be table, column or view, not empty", text)
+	} else if on != "table" && on != "column" && on != "view" {
+		return fmt.Errorf("%s: the kind must be table, column or view, not %s", text, on)
+	}
+	if !metaKeyPattern.MatchString(key) {
+		return fmt.Errorf("invalid key %q (letters, digits, _, . and - only)", key)
+	}
+	*k = MetaKey{On: on, Key: key}
+	return nil
+}
+
+// metaKinds names the kinds of object -- pista:meta applies to, as MetaKey
+// does.
+var metaKinds = map[targetKind]string{
+	targetTable:   "table",
+	targetColumn:  "column",
+	targetView:    "view",
+	targetMatView: "view",
+}
+
+// checkMetaKeys refuses a key of one -- pista:meta that allowed does not hold
+// for the kind it is written for. comment is the directive in the prefix form,
+// form is how it is written, and offset is where it starts in the parsed
+// input. An empty list allows every key.
+func checkMetaKeys(comment, form string, offset int, kind targetKind, allowed []MetaKey) error {
+	if len(allowed) == 0 {
+		return nil
+	}
+	on := metaKinds[kind]
+	m := metaDirectivePattern.FindStringSubmatchIndex(comment)
+	// validateMetaDirectives has checked the argument.
+	entries, _ := parseMetaArg(comment[m[2]:m[3]])
+	for _, e := range entries {
+		if !slices.ContainsFunc(allowed, func(k MetaKey) bool { return k.Key == e.key && (k.On == "" || k.On == on) }) {
+			return &locatedError{msg: fmt.Sprintf("%smeta: key %s is not allowed on a %s", form, e.key, on), offset: offset + m[2] + e.offset}
+		}
+	}
+	return nil
+}
 
 // MetaObject names the table, view or column that -- pista:meta is written
 // before. Name is the qualified name of the table or view. Column is the name

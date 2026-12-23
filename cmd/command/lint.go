@@ -20,6 +20,7 @@ type Lint struct {
 	// Schemas is read as parse reads it: the parser qualifies an unqualified
 	// name with the first entry.
 	Schemas []string `short:"n" env:"PISTA_SCHEMAS" default:"public" help:"Schema to qualify unqualified names with. Only the first is used."`
+	pistachio.MetaOptions
 }
 
 // AfterApply trims each schema name the way the global option does.
@@ -35,7 +36,7 @@ func (cmd *Lint) Run(w io.Writer) error {
 	}
 
 	client := pistachio.NewClient(&pistachio.Options{Schemas: cmd.Schemas})
-	result, err := client.ParseSchema(cmd.Files)
+	result, err := client.ParseSchema(cmd.Files, cmd.AllowMetaKey...)
 	if err != nil {
 		return err
 	}

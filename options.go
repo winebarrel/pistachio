@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/winebarrel/pistachio/parser"
 )
 
 // DefaultSearchPath is the search_path every connection is opened with unless
@@ -64,6 +66,13 @@ type ScopeOptions struct {
 	// catalog's values are brought to the form the desired side uses.
 	Engine Engine `enum:"postgres,dsql" default:"postgres" env:"PISTA_ENGINE" json:"engine" help:"Server the schema is applied to: postgres, or dsql for Amazon Aurora DSQL."`
 	FilterOptions
+}
+
+// MetaOptions restricts the keys of -- pista:meta. Every command that reads
+// schema files embeds it. It is not in ScopeOptions, since the keys change
+// neither what is read from the database nor the statements.
+type MetaOptions struct {
+	AllowMetaKey []parser.MetaKey `env:"PISTA_ALLOW_META_KEY" placeholder:"[KIND:]KEY" help:"Allow only these keys in -- pista:meta. KIND is table, column or view and limits the key to that kind of object. Any other key is an error. Without this option every key is allowed (can be repeated)."`
 }
 
 type Options struct {

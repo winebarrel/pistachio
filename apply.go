@@ -17,6 +17,7 @@ import (
 
 type ApplyOptions struct {
 	DropPolicy
+	MetaOptions
 	Files                    []string `arg:"" help:"Path to the desired schema SQL file(s)."`
 	PreSQL                   string   `xor:"pre-sql" env:"PISTA_PRE_SQL" help:"SQL to execute before applying changes."`
 	PreSQLFile               string   `type:"path" xor:"pre-sql" env:"PISTA_PRE_SQL_FILE" help:"Path to a SQL file to execute before applying changes."`
@@ -119,7 +120,7 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 		return nil, err
 	}
 	desired, err := client.loadDesiredInput(
-		options.Files,
+		options.Files, options.AllowMetaKey,
 		options.PreSQL, options.PreSQLFile,
 		options.ConcurrentlyPreSQL, options.ConcurrentlyPreSQLFile,
 	)

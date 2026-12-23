@@ -80,6 +80,9 @@ The [general options](index.md#general-options) apply as well.
 `--assume-validated`
 :   Treat every constraint and foreign key as validated. The environment variable is `PISTA_ASSUME_VALIDATED`.
 
+`--allow-meta-key=`[*kind*`:`]*key*[,...]
+:   Allow only the given keys in [`-- pista:meta`](../directives.md#-pistameta). *kind* is `table`, `column` or `view`, and limits the key to that kind of object. `view` covers materialized views. A key without *kind* is allowed on all of them. Only the desired schema is checked. Any other key is an error. Without this option, every key is allowed. The environment variable is `PISTA_ALLOW_META_KEY`. See [Limiting the keys](../../guides/metadata.md#limiting-the-keys).
+
 ### Output
 
 `--explain`

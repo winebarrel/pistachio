@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `--allow-meta-key` of `plan`, `apply`, `diff`, `parse` and `lint` lists the keys that `-- pista:meta` can use. Any other key is an error. `table:`, `column:` or `view:` before a key limits it to that kind of object. Without the option, every key is allowed.
+
 ## [1.95.2] - 2026-12-19
 
 * `--align` of `fmt` and `dump` aligns only columns on consecutive lines together. A comment on its own line and a constraint now separate the columns, as a blank line does. A column without a comment at the end of its line separates the comments before it from those after it.

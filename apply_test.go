@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winebarrel/pistachio/parser"
 	"github.com/winebarrel/pistachio/test/testutil"
 )
 
@@ -37,6 +38,7 @@ type applyTestCase struct {
 	NotNullViaNotValid       bool             `yaml:"not_null_via_not_valid,omitempty"`
 	AssumeValidated          bool             `yaml:"assume_validated,omitempty"`
 	EvaluateLiterals         bool             `yaml:"evaluate_literals,omitempty"`
+	AllowMetaKey             []parser.MetaKey `yaml:"allow_meta_key,omitempty"`
 	Timing                   bool             `yaml:"timing,omitempty"`
 	Include                  []string         `yaml:"include,omitempty"`
 	Exclude                  []string         `yaml:"exclude,omitempty"`
@@ -157,6 +159,7 @@ func TestApply(t *testing.T) {
 				NotNullViaNotValid:       tc.NotNullViaNotValid,
 				AssumeValidated:          tc.AssumeValidated,
 				EvaluateLiterals:         tc.EvaluateLiterals,
+				AllowMetaKey:             tc.AllowMetaKey,
 				Timing:                   tc.Timing,
 				PreSQL:                   tc.PreSQL,
 				PreSQLFile:               preSQLFile,
@@ -194,6 +197,7 @@ func TestApply(t *testing.T) {
 					NotNullViaNotValid:       tc.NotNullViaNotValid,
 					AssumeValidated:          tc.AssumeValidated,
 					EvaluateLiterals:         tc.EvaluateLiterals,
+					AllowMetaKey:             tc.AllowMetaKey,
 					PreSQL:                   tc.PreSQL,
 					PreSQLFile:               preSQLFile,
 					ConcurrentlyPreSQL:       tc.ConcurrentlyPreSQL,

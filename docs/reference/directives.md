@@ -431,6 +431,6 @@ CREATE TABLE public.users (
 
 The argument is a list of items separated by spaces. The first `=` of an item separates the key from the value, so the value may contain `=`. An item without `=`, or with nothing after it, has the empty value. A value is any text up to the next space, including quotes and non-ASCII characters. A value that starts with `'` is read as an SQL string literal: it runs to the closing quote, and `''` stands for one quote. Write a value with spaces this way. A space or the end of the line must follow the closing quote. An item that starts with `--` begins a comment, which runs to the end of the line, so `-- pista:meta owner=team-a -- set by the data team` gives the key `owner` alone. `--` inside a value, quoted or not, is part of the value.
 
-A key consists of ASCII letters, digits, `_`, `.` and `-`. Every value is a string. Several directive lines before one object add up. A key given twice to one object is an error.
+A key consists of ASCII letters, digits, `_`, `.` and `-`. Every value is a string. Several directive lines before one object add up. A key given twice to one object is an error. So is a key that `--allow-meta-key` does not list, when that option is given. See [Limiting the keys](../guides/metadata.md#limiting-the-keys).
 
 The `meta` field of an object without the directive is an empty object. A database has no such keys, so `dump --json` always writes an empty object. See [Attaching metadata](../guides/metadata.md) for examples.
