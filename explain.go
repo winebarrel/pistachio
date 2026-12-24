@@ -138,6 +138,11 @@ type explainer struct {
 	current *orderedmap.Map[string, *model.Table]
 	// children maps a parent's key to its partitions or INHERITS children.
 	children map[string][]*model.Table
+	// matViews maps the name the plan uses for a materialized view that exists
+	// before the plan to the relation it is now, which carries the current
+	// name for the size and nothing else. An index build is the only statement
+	// that scans one.
+	matViews map[string]*model.Table
 	// tableAlias maps a table's new name to its current one.
 	tableAlias map[string]string
 	// renamedTo maps a table's current name to its new one, the reverse of
@@ -180,6 +185,7 @@ func (client *Client) explainStmts(
 	rules *lint.PlanLinter,
 ) ([]string, []int, refusedBy, error) {
 	ex := newExplainer(client.Schemas, result.CurrentTables, result.DesiredTables, result.DesiredDomains)
+	ex.addMatViews(result.Current.Views, result.Desired.Views)
 	ex.refuse = result.RefuseDirectives
 	parsed := parseStmts(result.Stmts)
 
@@ -240,6 +246,7 @@ func (client *Client) explainStmts(
 // shown, and a statement only the server can place reads as may rewrite.
 func (client *Client) explainStmtsOffline(result *diffAllResult, explain bool, rules *lint.PlanLinter) ([]string, []int, refusedBy, error) {
 	ex := newExplainer(client.Schemas, result.CurrentTables, result.DesiredTables, result.DesiredDomains)
+	ex.addMatViews(result.Current.Views, result.Desired.Views)
 	ex.offline = true
 	parsed := parseStmts(result.Stmts)
 	effects, _ := ex.classifyAll(parsed)
@@ -289,6 +296,25 @@ func newExplainer(
 		}
 	}
 	return ex
+}
+
+// addMatViews records the current materialized views by the name each has in
+// the plan, which is the new one when a -- pista:renamed-from renames it.
+func (ex *explainer) addMatViews(current, desired *orderedmap.Map[string, *model.View]) {
+	ex.matViews = map[string]*model.Table{}
+	for key, v := range current.All() {
+		if v.Materialized {
+			ex.matViews[key] = &model.Table{Schema: v.Schema, Name: v.Name}
+		}
+	}
+	for key, v := range desired.All() {
+		if v.RenameFrom == nil {
+			continue
+		}
+		if mv, ok := ex.matViews[*v.RenameFrom]; ok {
+			ex.matViews[key] = mv
+		}
+	}
 }
 
 // refuseDirectives gives each desired table the kinds -- pista:refuse-hazard
@@ -989,6 +1015,9 @@ func funcNamesOf(expr *pg_query.Node) []string {
 func (ex *explainer) classifyIndex(is *pg_query.IndexStmt) explainEffect {
 	key, t := ex.currentTable(is.GetRelation())
 	if t == nil {
+		t = ex.matViews[key]
+	}
+	if t == nil {
 		return explainEffect{}
 	}
 	block := blockWrites
@@ -1055,7 +1084,13 @@ func (ex *explainer) classifyAlterDomain(ad *pg_query.AlterDomainStmt) explainEf
 // classifyCreateTableAs covers CREATE MATERIALIZED VIEW ... WITH DATA, which
 // runs its query over the tables it names and holds them under ACCESS SHARE.
 func (ex *explainer) classifyCreateTableAs(cas *pg_query.CreateTableAsStmt) explainEffect {
-	if cas.Objtype != pg_query.ObjectType_OBJECT_MATVIEW || cas.Into == nil || cas.Into.SkipData {
+	if cas.Objtype != pg_query.ObjectType_OBJECT_MATVIEW || cas.Into == nil {
+		return explainEffect{}
+	}
+	// A view the plan recreates is new to the index builds after it, like a
+	// table the plan creates.
+	delete(ex.matViews, rangeVarIdent(cas.Into.Rel))
+	if cas.Into.SkipData {
 		return explainEffect{}
 	}
 	eff := explainEffect{touch: touchScan, block: blockNothing}
@@ -1121,6 +1156,9 @@ func (ex *explainer) renderTarget(tg explainTarget, mayRewrite bool) string {
 		if old, aliased := ex.tableAlias[tg.key]; aliased {
 			t, ok = ex.current.GetOk(old)
 		}
+	}
+	if !ok {
+		t, ok = ex.matViews[tg.key]
 	}
 	if !ok {
 		return tg.key

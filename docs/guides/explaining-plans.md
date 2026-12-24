@@ -48,7 +48,7 @@ A scan comes from:
 - `ADD COLUMN ... NOT NULL` without a default
 - `ADD CONSTRAINT` for a check, a primary key, a unique key or a foreign key
 - `VALIDATE CONSTRAINT`
-- `CREATE INDEX`
+- `CREATE INDEX`, on a table or a materialized view
 
 The lock differs between them:
 

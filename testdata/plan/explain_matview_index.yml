@@ -1,0 +1,45 @@
+# An index build scans a materialized view as it does a table. A view the plan
+# renames keeps its size, and one the plan recreates is new, like a table it
+# creates.
+explain: true
+refuse_hazard:
+  - blocks-writes
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL
+  );
+  INSERT INTO public.users SELECT g, 'n' FROM generate_series(1, 3) g;
+  CREATE MATERIALIZED VIEW public.kept AS SELECT id, name FROM public.users;
+  CREATE MATERIALIZED VIEW public.old_name AS SELECT id FROM public.users;
+  CREATE MATERIALIZED VIEW public.recreated AS SELECT id FROM public.users;
+  ANALYZE public.kept;
+  ANALYZE public.old_name;
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text NOT NULL
+  );
+  CREATE MATERIALIZED VIEW public.kept AS SELECT id, name FROM public.users;
+  CREATE INDEX kept_id_idx ON public.kept USING btree (id);
+  -- pista:concurrently
+  CREATE INDEX kept_name_idx ON public.kept USING btree (name);
+  -- pista:renamed-from old_name
+  CREATE MATERIALIZED VIEW public.new_name AS SELECT id FROM public.users;
+  CREATE INDEX new_name_idx ON public.new_name USING btree (id);
+  CREATE MATERIALIZED VIEW public.recreated AS SELECT name FROM public.users;
+  CREATE INDEX recreated_idx ON public.recreated USING btree (name);
+plan: |
+  DROP MATERIALIZED VIEW public.recreated;
+  ALTER MATERIALIZED VIEW public.old_name RENAME TO new_name;
+  -- refused: scan, blocks writes: public.kept (~3 rows, 8192 bytes, as of {{today}})
+  CREATE INDEX kept_id_idx ON public.kept USING btree (id);
+  -- scan, blocks nothing: public.kept (~3 rows, 8192 bytes, as of {{today}})
+  CREATE INDEX CONCURRENTLY kept_name_idx ON public.kept USING btree (name);
+  -- refused: scan, blocks writes: public.new_name (~3 rows, 8192 bytes, as of {{today}})
+  CREATE INDEX new_name_idx ON public.new_name USING btree (id);
+  -- scan, blocks nothing: public.users (not analyzed)
+  CREATE MATERIALIZED VIEW public.recreated AS
+  SELECT name FROM public.users;
+  CREATE INDEX recreated_idx ON public.recreated USING btree (name);
+refused: 2 statements refused by --refuse-hazard=blocks-writes

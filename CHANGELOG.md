@@ -8,6 +8,8 @@
 
 * `debug()` in a lint rule writes the keys of an object in the same order on every run.
 
+* `--explain` comments a `CREATE INDEX` on an existing materialized view as a scan, as it does one on a table. `--refuse-hazard` refuses it for `scan`, and for `blocks-writes` when it is not `CONCURRENTLY`. Both passed over it.
+
 ## [1.96.0] - 2026-12-23
 
 * `--allow-meta-key` of `plan`, `apply`, `diff`, `parse` and `lint` lists the keys that `-- pista:meta` can use. Any other key is an error. `table:`, `column:` or `view:` before a key limits it to that kind of object. Without the option, every key is allowed.

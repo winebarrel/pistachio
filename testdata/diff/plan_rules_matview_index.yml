@@ -1,0 +1,17 @@
+current: |
+  CREATE TABLE public.t (a integer);
+  CREATE MATERIALIZED VIEW public.v AS SELECT a FROM public.t;
+desired: |
+  CREATE TABLE public.t (a integer);
+  CREATE MATERIALIZED VIEW public.v AS SELECT a FROM public.t;
+  CREATE INDEX v_a ON public.v USING btree (a);
+plan_rules: |
+  rules:
+    - name: no-write-lock
+      on: statement
+      assert: stmt.touch != "scan" || stmt.blocks == "nothing"
+      message: the scan blocks writes
+diff: |
+  -- refused: no-write-lock: the scan blocks writes
+  CREATE INDEX v_a ON public.v USING btree (a);
+refused: 1 statement refused by --plan-rules
