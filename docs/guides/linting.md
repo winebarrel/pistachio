@@ -2,6 +2,8 @@
 
 `pista lint` checks the objects in schema files against rules that you write. pistachio has no built-in rules, but the repository has rules in `rules/` that you can copy. This page shows how to run the check, how to use those rules, how to write a rule, and how to turn a rule off for one object. [`pista lint`](../reference/commands/lint.md) lists the options.
 
+`pista lint` reads the schema, not the changes to it. To check the statements of a plan, such as a `DROP INDEX`, see [Checking a plan against rules](plan-rules.md).
+
 
 ## Running the check
 

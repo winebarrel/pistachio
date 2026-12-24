@@ -32,6 +32,7 @@ type ApplyOptions struct {
 	AssumeValidated          bool     `env:"PISTA_ASSUME_VALIDATED" help:"Treat every table constraint, domain constraint, and foreign key as validated: ignore NOT VALID and never emit VALIDATE CONSTRAINT."`
 	EvaluateLiterals         bool     `env:"PISTA_EVALUATE_LITERALS" help:"Compare a string literal with a cast by value, not by text, in a DEFAULT, a generated column and a CHECK constraint. The literals whose text differs are sent to the server in one query."`
 	RefuseHazard             []string `enum:"rewrite,scan,blocks-reads,blocks-writes" env:"PISTA_REFUSE_HAZARD" placeholder:"KIND" help:"Refuse the plan if it contains a statement of one of these kinds: rewrite, scan, blocks-reads, blocks-writes. The kinds are those of plan --explain. Nothing is run, the refused statements are reported, and the exit code is 3."`
+	PlanRules                []string `type:"path" env:"PISTA_PLAN_RULES" placeholder:"PATH" help:"Refuse the plan if a rule in these files is false for one of its statements: a rule file, or a directory of .yml and .yaml rule files (can be repeated). Nothing is run, the refused statements are reported, and the exit code is 3."`
 	ExecOptions
 }
 
@@ -127,6 +128,10 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 	if err != nil {
 		return nil, err
 	}
+	rules, err := loadPlanRules(options.PlanRules)
+	if err != nil {
+		return nil, err
+	}
 
 	conn, err := client.connect(ctx, false)
 	if err != nil {
@@ -166,14 +171,13 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 
 	// Classified before applyStmts sets the search_path, as plan does, since
 	// the type names the server resolves were printed under this one.
-	if (len(options.RefuseHazard) > 0 || len(result.RefuseDirectives) > 0) && len(result.Stmts) > 0 {
+	if (len(options.RefuseHazard) > 0 || len(result.RefuseDirectives) > 0 || rules != nil) && len(result.Stmts) > 0 {
 		cat, err := catalog.NewCatalog(conn, client.Schemas)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create catalog: %w", err)
 		}
 		annotated, refused, by, err := client.explainStmts(
-			ctx, cat, result.Stmts, result.CurrentTables, result.DesiredTables, result.DesiredDomains,
-			false, options.RefuseHazard, result.RefuseDirectives,
+			ctx, cat, result, false, options.RefuseHazard, rules,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to explain plan: %w", err)
@@ -183,7 +187,7 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 			for i, n := range refused {
 				stmts[i] = annotated[n]
 			}
-			return nil, newHazardRefusedError(len(refused), options.RefuseHazard, by, strings.Join(stmts, "\n"))
+			return nil, newPlanRefusedError(len(refused), options.RefuseHazard, by, strings.Join(stmts, "\n"))
 		}
 	}
 

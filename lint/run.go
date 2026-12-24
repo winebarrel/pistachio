@@ -62,23 +62,7 @@ func (l *Linter) Run(r *parser.ParseResult, schemas []string) ([]Violation, erro
 			if rule.On != t.key.Kind || slices.Contains(ignored, rule.Name) {
 				continue
 			}
-
-			l.trace.object, l.trace.rule = t.label, rule.Name
-			where := withPosition(pos, t.label+": "+rule.Name)
-			if rule.when != nil {
-				applies, err := evalBool(rule.when, t.vars, "when", where)
-				if err != nil {
-					return nil, err
-				}
-				if !applies {
-					continue
-				}
-			}
-			vars, err := evalLets(rule.Let, t.vars, where)
-			if err != nil {
-				return nil, err
-			}
-			ok, err := evalBool(rule.program, vars, "assert", where)
+			ok, err := l.check(rule, t.vars, t.label, withPosition(pos, t.label))
 			if err != nil {
 				return nil, err
 			}
@@ -89,6 +73,28 @@ func (l *Linter) Run(r *parser.ParseResult, schemas []string) ([]Violation, erro
 	}
 
 	return violations, nil
+}
+
+// check evaluates one rule and reports whether its object passes: assert is
+// true, or when is false. label names the object in what debug() writes, and
+// where names it in an error.
+func (l *Linter) check(rule *Rule, vars map[string]any, label, where string) (bool, error) {
+	l.trace.object, l.trace.rule = label, rule.Name
+	where += ": " + rule.Name
+	if rule.when != nil {
+		applies, err := evalBool(rule.when, vars, "when", where)
+		if err != nil {
+			return false, err
+		}
+		if !applies {
+			return true, nil
+		}
+	}
+	vars, err := evalLets(rule.Let, vars, where)
+	if err != nil {
+		return false, err
+	}
+	return evalBool(rule.program, vars, "assert", where)
 }
 
 // evalLets evaluates the values of let in order and returns vars with them

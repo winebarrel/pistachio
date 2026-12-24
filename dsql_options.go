@@ -58,13 +58,16 @@ func refuseWithDSQL(engine Engine, opts ...dsqlRefused) error {
 
 // planRefused lists the plan options DSQL has no use for. --explain reads the
 // size estimates in pg_class, which DSQL does not keep, and --refuse-hazard
-// judges the locks a statement takes, which DSQL does not take. --bulk-alter saves the
+// judges the locks a statement takes, which DSQL does not take. --plan-rules
+// reads the parse tree of each statement, and CREATE INDEX ASYNC does not parse
+// as PostgreSQL. --bulk-alter saves the
 // lock and the rewrite a combined ALTER TABLE spares, and DSQL has neither.
 // DSQL has no CONCURRENTLY.
 func planRefused(o *PlanOptions) []dsqlRefused {
 	return []dsqlRefused{
 		{"explain", o.Explain},
 		{"refuse-hazard", len(o.RefuseHazard) > 0},
+		{"plan-rules", len(o.PlanRules) > 0},
 		{"bulk-alter", o.BulkAlter},
 		{"not-null-via-check", o.NotNullViaCheck},
 		{"not-null-via-not-valid", o.NotNullViaNotValid},
@@ -113,6 +116,7 @@ func ValidateApplyEngine(engine Engine, o *ApplyOptions) error {
 	}
 	return refuseWithDSQL(engine, append(planRefused(&PlanOptions{
 		RefuseHazard:             o.RefuseHazard,
+		PlanRules:                o.PlanRules,
 		BulkAlter:                o.BulkAlter,
 		NotNullViaCheck:          o.NotNullViaCheck,
 		NotNullViaNotValid:       o.NotNullViaNotValid,

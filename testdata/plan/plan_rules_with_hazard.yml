@@ -1,0 +1,37 @@
+# A statement a rule and --refuse-hazard both refuse counts once, a message
+# written over two lines stays one comment, and --explain keeps its own line.
+init: |
+  CREATE TABLE public.orders (
+      id integer NOT NULL,
+      amount integer
+  );
+desired: |
+  CREATE TABLE public.orders (
+      id integer NOT NULL,
+      amount bigint NOT NULL,
+      note text
+  );
+explain: true
+refuse_hazard:
+  - rewrite
+plan_rules: |
+  rules:
+    - name: no-retype
+      on: statement
+      assert: '!stmt.actions.exists(a, a.action == "set_type" && a.name == "amount")'
+      message: |
+        do not change the type
+        DROP TABLE public.orders;
+    - name: no-table-scan
+      on: statement
+      assert: '!(stmt.touch == "scan" && stmt.blocks == "reads_and_writes")'
+      message: the scan holds the lock
+plan: |
+  ALTER TABLE public.orders ADD COLUMN note text;
+  -- refused: no-retype: do not change the type DROP TABLE public.orders;
+  -- refused: rewrite, blocks reads and writes: public.orders (not analyzed)
+  ALTER TABLE public.orders ALTER COLUMN amount SET DATA TYPE bigint;
+  -- refused: no-table-scan: the scan holds the lock
+  -- scan, blocks reads and writes: public.orders (not analyzed)
+  ALTER TABLE public.orders ALTER COLUMN amount SET NOT NULL;
+refused: 2 statements refused by --refuse-hazard=rewrite and --plan-rules

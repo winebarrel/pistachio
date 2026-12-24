@@ -15,6 +15,7 @@ Each guide covers one task. [Commands](../reference/commands/index.md) lists eve
 - [Filtering what is managed](filtering.md): by name, by object type, one object, partitions.
 - [Transactions and locks](transactions.md): `--with-tx`, index builds that do not block writes, lock timeouts.
 - [Explaining a plan](explaining-plans.md): what each statement scans or rewrites, and what it blocks.
+- [Checking a plan against rules](plan-rules.md): rules that refuse a plan because of its statements.
 - [Plan files](plan-files.md): plan on one machine, apply on another.
 - [Preventing concurrent applies](exclusive-apply.md): one apply at a time per database.
 - [Aurora DSQL](aurora-dsql.md): applying a schema to Amazon Aurora DSQL.

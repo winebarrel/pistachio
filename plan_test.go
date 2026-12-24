@@ -66,12 +66,27 @@ type planTestCase struct {
 	// refused with, or empty for a plan it lets through.
 	RefuseHazard []string `yaml:"refuse_hazard,omitempty"`
 	Refused      string   `yaml:"refused,omitempty"`
+	// PlanRules holds the content of a rule file; the runner writes it to a
+	// temp file and passes the path to --plan-rules.
+	PlanRules string `yaml:"plan_rules,omitempty"`
 }
 
 // expandToday puts today's date where an expected plan writes {{today}}, for
 // the date --explain prints next to a size the init SQL has just analyzed.
 func expandToday(plan string) string {
 	return strings.ReplaceAll(plan, "{{today}}", time.Now().Format(time.DateOnly))
+}
+
+// writePlanRules writes the plan rules of a fixture to a file, and returns the
+// value of --plan-rules, or nil when the fixture has none.
+func writePlanRules(t *testing.T, rules string) []string {
+	t.Helper()
+	if rules == "" {
+		return nil
+	}
+	path := filepath.Join(t.TempDir(), "rules.yml")
+	require.NoError(t, os.WriteFile(path, []byte(rules), 0o644))
+	return []string{path}
 }
 
 type planDropPolicy struct {
@@ -477,6 +492,7 @@ func TestPlan(t *testing.T) {
 				ConcurrentlyPreSQLFile:   concurrentlyPreSQLFile,
 				Explain:                  tc.Explain,
 				RefuseHazard:             tc.RefuseHazard,
+				PlanRules:                writePlanRules(t, tc.PlanRules),
 			})
 			if tc.Error != "" {
 				require.Error(t, err)

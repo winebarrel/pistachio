@@ -307,7 +307,7 @@ func TestPlan_Run_RefuseHazard(t *testing.T) {
 		Check:        true,
 	}
 	err := cmd.Run(ctx, &buf)
-	var refused *pistachio.HazardRefusedError
+	var refused *pistachio.PlanRefusedError
 	require.ErrorAs(t, err, &refused)
 	assert.Equal(t, "1 statement refused by --refuse-hazard=rewrite", err.Error())
 	assert.Contains(t, buf.String(), "-- refused: rewrite")

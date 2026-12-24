@@ -86,9 +86,9 @@ func run(args []string, stdout, stderr io.Writer, exit func(int)) {
 	// plan --check, diff --check and fmt --check report a difference, and lint
 	// a violated rule, as exit code 2 instead of a fatal error. The output has
 	// already been written.
-	// --refuse-hazard reports a refused plan as exit code 3, with the message
-	// an error takes.
-	if _, ok := errors.AsType[*pistachio.HazardRefusedError](err); ok {
+	// --refuse-hazard and --plan-rules report a refused plan as exit code 3,
+	// with the message an error takes.
+	if _, ok := errors.AsType[*pistachio.PlanRefusedError](err); ok {
 		kctx.Errorf("%s", err)
 		kctx.Exit(3)
 		return

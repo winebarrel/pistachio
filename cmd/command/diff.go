@@ -48,6 +48,10 @@ func (cmd *Diff) Run(w io.Writer) error {
 	// The body is written the same way as plan.
 	writePlanResult(w, result)
 
+	if result.Refused != nil {
+		return result.Refused
+	}
+
 	if cmd.Check && result.HasChanges {
 		return ErrDiffChanges
 	}

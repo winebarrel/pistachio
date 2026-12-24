@@ -2,6 +2,12 @@
 
 # Changelog
 
+## [Unreleased]
+
+* Add `--plan-rules` to `plan`, `apply` and `diff`. It checks each statement of the plan against rules written in CEL, in the file format of `lint` with `on: statement`. A rule can refuse, for example, a change to an index that keeps its name, or any `DROP INDEX`. A refused plan exits with 3. The repository has a rule in `rules/plan/` to copy.
+
+* `debug()` in a lint rule writes the keys of an object in the same order on every run.
+
 ## [1.96.0] - 2026-12-23
 
 * `--allow-meta-key` of `plan`, `apply`, `diff`, `parse` and `lint` lists the keys that `-- pista:meta` can use. Any other key is an error. `table:`, `column:` or `view:` before a key limits it to that kind of object. Without the option, every key is allowed.

@@ -113,6 +113,45 @@ func TestRun_ApplyRefuseHazard(t *testing.T) {
 	assert.Empty(t, out.String())
 }
 
+// A plan --plan-rules refuses exits with 3 from each command, whichever way
+// the rules are given, and ahead of the 2 --check would give it.
+func TestRun_PlanRules(t *testing.T) {
+	ctx := context.Background()
+	conn := testutil.ConnectDB(t)
+	defer conn.Close(ctx)
+	current := `CREATE TABLE public.users (id integer NOT NULL, name text);
+CREATE INDEX users_idx ON public.users USING btree (id);`
+	testutil.SetupDB(t, ctx, conn, current)
+
+	currentFile := writeFile(t, "current.sql", current)
+	desired := writeFile(t, "desired.sql", strings.Replace(current, "(id);", "(name);", 1))
+	rules := filepath.Join("..", "..", "rules", "plan")
+	refused := "-- refused: no-redefine-index: create the index under a new name with -- pista:replaces\nDROP INDEX public.users_idx;\n"
+
+	for _, args := range [][]string{
+		{"plan", "--check", "--plan-rules", rules, "-c", testutil.ConnString(), desired},
+		{"diff", "--check", "--plan-rules", rules, currentFile, desired},
+	} {
+		var out bytes.Buffer
+		code, stderr := runCLI(t, &out, args...)
+		assert.Equal(t, 3, code)
+		assert.Contains(t, stderr, "error: 1 statement refused by --plan-rules\n")
+		assert.Contains(t, out.String(), refused)
+	}
+
+	config := writeFile(t, "pista.yml", "plan-rules:\n  - "+rules+"\n")
+	var out bytes.Buffer
+	code, stderr := runCLI(t, &out, "-C", config, "apply", "-c", testutil.ConnString(), desired)
+	assert.Equal(t, 3, code)
+	assert.Contains(t, stderr, "error: 1 statement refused by --plan-rules:\n")
+	assert.Contains(t, stderr, "DROP INDEX public.users_idx;\n")
+	assert.Empty(t, out.String())
+
+	t.Setenv("PISTA_PLAN_RULES", rules)
+	code, _ = runCLI(t, &out, "plan", "-c", testutil.ConnString(), desired)
+	assert.Equal(t, 3, code)
+}
+
 // A kind --refuse-hazard does not know is a usage error.
 func TestRun_RefuseHazardUnknownKind(t *testing.T) {
 	var out bytes.Buffer
@@ -474,6 +513,7 @@ func TestRun_EngineDSQLRefusesOptions(t *testing.T) {
 	}{
 		{[]string{"plan", "--engine", "dsql", "--explain", desired}, "--explain cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--refuse-hazard", "scan", desired}, "--refuse-hazard cannot be used with --engine dsql"},
+		{[]string{"plan", "--engine", "dsql", "--plan-rules", desired, desired}, "--plan-rules cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--bulk-alter", desired}, "--bulk-alter cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--force-index-concurrently", desired}, "--force-index-concurrently cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--disable-index-concurrently", desired}, "--disable-index-concurrently cannot be used with --engine dsql"},

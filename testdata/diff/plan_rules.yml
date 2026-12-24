@@ -1,0 +1,30 @@
+# A skipped drop runs nothing, so no rule reads it. touch and blocks are read
+# without --explain, which writes no comment here.
+current: |
+  CREATE TABLE public.t (a integer, b integer);
+  CREATE INDEX t_a ON public.t (a);
+  CREATE INDEX t_b ON public.t (b);
+desired: |
+  CREATE TABLE public.t (a integer, b integer);
+  CREATE INDEX t_a ON public.t (a, b);
+drop_policy:
+  allow_drop: []
+plan_rules: |
+  rules:
+    - name: no-drop-index
+      on: statement
+      assert: '!(stmt.action == "drop" && stmt.kind == "index")'
+      message: do not drop an index
+    - name: index-concurrently
+      on: statement
+      when: stmt.kind == "index" && stmt.touch == "scan" && !stmt.new_table
+      assert: stmt.blocks == "nothing"
+      message: build the index concurrently
+diff: |
+  -- refused: no-drop-index: do not drop an index
+  DROP INDEX public.t_a;
+  -- refused: index-concurrently: build the index concurrently
+  CREATE INDEX t_a ON public.t USING btree (a, b);
+disallowed_drops: |
+  -- skipped: DROP INDEX public.t_b;
+refused: 2 statements refused by --plan-rules

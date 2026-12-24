@@ -1,0 +1,21 @@
+rules:
+  - name: no-redefine-index
+    on: statement
+    description: >-
+      An index whose definition changes under the same name is dropped before
+      it is created again, so queries run without it until the build is done.
+    when: stmt.action == "drop" && stmt.kind == "index"
+    let:
+      - name: recreated
+        expr: >-
+          plan.exists(s, s.action == "create" && s.kind == "index"
+            && s.schema == stmt.schema && s.name == stmt.name)
+    assert: "!recreated"
+    message: create the index under a new name with -- pista:replaces
+
+  # This also refuses the drop of an index that -- pista:replaces names.
+  # - name: no-drop-index
+  #   on: statement
+  #   description: An index is dropped by hand, after its use has been checked.
+  #   assert: '!(stmt.action == "drop" && stmt.kind == "index")'
+  #   message: do not drop an index

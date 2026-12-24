@@ -32,6 +32,9 @@ func TestValidatePlanEngine(t *testing.T) {
 	require.EqualError(t, ValidatePlanEngine(EngineDSQL, opts), "--explain cannot be used with --engine dsql")
 	require.NoError(t, ValidatePlanEngine(EngineDSQL, &PlanOptions{}))
 
+	require.EqualError(t, ValidatePlanEngine(EngineDSQL, &PlanOptions{PlanRules: []string{"rules"}}), "--plan-rules cannot be used with --engine dsql")
+	require.EqualError(t, ValidateApplyEngine(EngineDSQL, &ApplyOptions{PlanRules: []string{"rules"}}), "--plan-rules cannot be used with --engine dsql")
+
 	notValid := &PlanOptions{NotNullViaNotValid: true}
 	require.NoError(t, ValidatePlanEngine(EnginePostgres, notValid))
 	require.EqualError(t, ValidatePlanEngine(EngineDSQL, notValid), "--not-null-via-not-valid cannot be used with --engine dsql")
