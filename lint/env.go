@@ -143,7 +143,7 @@ func toJSON(v ref.Val) string {
 	// through encoding/json instead.
 	native, err := v.ConvertToNative(reflect.TypeFor[*structpb.Value]())
 	if err == nil {
-		if b, err := json.Marshal(native.(*structpb.Value).AsInterface()); err == nil {
+		if b, err := json.Marshal(native.(*structpb.Value).AsInterface(), json.Deterministic(true)); err == nil {
 			return string(b)
 		}
 	}
