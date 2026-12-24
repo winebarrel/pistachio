@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.97.1] - 2026-12-24
 
 * `pista fmt --align` also aligns the comments after the labels of an enum. A file with such comments may need `pista fmt --align` again.
 
@@ -1067,7 +1067,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.1...HEAD
+[1.97.1]: https://github.com/winebarrel/pistachio/compare/v1.97.0...v1.97.1
 [1.97.0]: https://github.com/winebarrel/pistachio/compare/v1.96.0...v1.97.0
 [1.96.0]: https://github.com/winebarrel/pistachio/compare/v1.95.2...v1.96.0
 [1.95.2]: https://github.com/winebarrel/pistachio/compare/v1.95.1...v1.95.2
