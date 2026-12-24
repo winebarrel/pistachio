@@ -537,6 +537,10 @@ func (ex *explainer) classify(node *pg_query.Node) explainEffect {
 		return ex.classifyAlterDomain(node.GetAlterDomainStmt())
 	case node.GetCreateTableAsStmt() != nil:
 		return ex.classifyCreateTableAs(node.GetCreateTableAsStmt())
+	case node.GetDropStmt().GetRemoveType() == pg_query.ObjectType_OBJECT_MATVIEW:
+		// The view or table that takes the name after this is new, so an
+		// index build on it scans nothing that was there before the plan.
+		delete(ex.matViews, dropObjectName(node.GetDropStmt()))
 	}
 	return explainEffect{}
 }
@@ -1084,13 +1088,7 @@ func (ex *explainer) classifyAlterDomain(ad *pg_query.AlterDomainStmt) explainEf
 // classifyCreateTableAs covers CREATE MATERIALIZED VIEW ... WITH DATA, which
 // runs its query over the tables it names and holds them under ACCESS SHARE.
 func (ex *explainer) classifyCreateTableAs(cas *pg_query.CreateTableAsStmt) explainEffect {
-	if cas.Objtype != pg_query.ObjectType_OBJECT_MATVIEW || cas.Into == nil {
-		return explainEffect{}
-	}
-	// A view the plan recreates is new to the index builds after it, like a
-	// table the plan creates.
-	delete(ex.matViews, rangeVarIdent(cas.Into.Rel))
-	if cas.Into.SkipData {
+	if cas.Objtype != pg_query.ObjectType_OBJECT_MATVIEW || cas.Into == nil || cas.Into.SkipData {
 		return explainEffect{}
 	}
 	eff := explainEffect{touch: touchScan, block: blockNothing}
