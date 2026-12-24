@@ -19,20 +19,23 @@ type place struct {
 // column lines line up as well. Columns on consecutive lines form a group that
 // is aligned on its own, so a line that starts no column, such as a blank line,
 // a comment or a constraint, ends it. Within a group, a column without a
-// comment splits the comments, but not the types.
+// comment splits the comments, but not the types. A label of an enum is
+// treated as a column that has no type.
 func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) []int {
 	pads := make([]int, len(toks))
 
 	for _, s := range stmts {
-		defs := columnDefs(s.node)
-		if len(defs) == 0 {
-			continue
-		}
-
 		lo, hi := tokenRange(toks, s)
-		starts := make(map[int]bool, len(defs))
-		for _, def := range defs {
-			starts[int(def.Location)] = true
+		isEnum := s.node.GetCreateEnumStmt() != nil
+
+		var starts map[int]bool
+		if isEnum {
+			starts = labelStarts(toks[lo:hi], regions[lo:hi])
+		} else {
+			starts = columnStarts(s.node)
+		}
+		if len(starts) == 0 {
+			continue
 		}
 
 		var types []int
@@ -61,7 +64,7 @@ func alignPads(toks []*token, stmts []stmt, regions []*region, places []place) [
 			}
 			prevLine = line
 
-			if places[i+1].line == line && !toks[i+1].isComment() {
+			if !isEnum && places[i+1].line == line && !toks[i+1].isComment() {
 				types = append(types, i+1)
 			}
 
@@ -108,19 +111,40 @@ func spansLines(toks []*token) bool {
 	return false
 }
 
-// columnDefs returns the columns of a CREATE TABLE or a composite type.
-func columnDefs(node *pg_query.Node) []*pg_query.ColumnDef {
-	var defs []*pg_query.ColumnDef
+// columnStarts returns the offsets where the columns of a CREATE TABLE or a
+// composite type start.
+func columnStarts(node *pg_query.Node) map[int]bool {
+	starts := make(map[int]bool)
 	for _, elts := range [][]*pg_query.Node{
 		node.GetCreateStmt().GetTableElts(),
 		node.GetCompositeTypeStmt().GetColdeflist(),
 	} {
 		for _, n := range elts {
 			if def := n.GetColumnDef(); def != nil {
-				defs = append(defs, def)
+				starts[int(def.Location)] = true
 			}
 		}
 	}
 
-	return defs
+	return starts
+}
+
+// labelStarts returns the offsets where the labels of an enum start. The parse
+// tree holds no location for a label, so they are read off the tokens: a label
+// follows the opening parenthesis or a comma.
+func labelStarts(toks []*token, regions []*region) map[int]bool {
+	starts := make(map[int]bool)
+	first := false
+	for i, t := range toks {
+		switch {
+		case regions[i] == nil || t.isComment():
+		case t.orig == "(" || t.orig == ",":
+			first = true
+		case first:
+			starts[t.start] = t.orig != ")"
+			first = false
+		}
+	}
+
+	return starts
 }

@@ -65,15 +65,48 @@ func TestFormat_Align(t *testing.T) {
 `,
 		},
 		{
-			name: "enum is left alone",
+			name: "enum labels",
+			input: `CREATE TYPE st AS ENUM ('a', -- a
+  'bbb', /* b */
+  U&'!0061' UESCAPE '!' -- c
+);
+CREATE TYPE none AS ENUM ();
+`,
+			expected: `CREATE TYPE st AS ENUM (
+    'a',                  -- a
+    'bbb',                /* b */
+    U&'!0061' UESCAPE '!' -- c
+);
+CREATE TYPE none AS ENUM (
+);
+`,
+		},
+		{
+			name: "enum labels are grouped as columns are",
 			input: `CREATE TYPE st AS ENUM (
     'a', -- a
-    'bbb' -- b
+    'bbb', -- b
+
+    'c', -- c
+    'long_label',
+    'd', -- d
+    'eee', -- e
+    -- on its own line
+    'ff', -- f
+    'g' -- g
 );
 `,
 			expected: `CREATE TYPE st AS ENUM (
-    'a', -- a
-    'bbb' -- b
+    'a',   -- a
+    'bbb', -- b
+
+    'c', -- c
+    'long_label',
+    'd',   -- d
+    'eee', -- e
+    -- on its own line
+    'ff', -- f
+    'g'   -- g
 );
 `,
 		},

@@ -64,7 +64,7 @@ type region struct {
 // Options selects the parts of the layout that are off by default.
 type Options struct {
 	// Align lines up the types of a definition list, and the comments that
-	// end its column lines.
+	// end its column lines or enum labels.
 	Align bool
 }
 
