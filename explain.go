@@ -138,10 +138,10 @@ type explainer struct {
 	current *orderedmap.Map[string, *model.Table]
 	// children maps a parent's key to its partitions or INHERITS children.
 	children map[string][]*model.Table
-	// matViews maps the name the plan uses for a materialized view that exists
-	// before the plan to the relation it is now, which carries the current
-	// name for the size and nothing else. An index build is the only statement
-	// that scans one.
+	// matViews holds the materialized views that exist before the plan, by the
+	// name each has after the statements read so far. The value carries the
+	// current name for the size and nothing else. An index build is the only
+	// statement that scans one.
 	matViews map[string]*model.Table
 	// tableAlias maps a table's new name to its current one.
 	tableAlias map[string]string
@@ -185,7 +185,7 @@ func (client *Client) explainStmts(
 	rules *lint.PlanLinter,
 ) ([]string, []int, refusedBy, error) {
 	ex := newExplainer(client.Schemas, result.CurrentTables, result.DesiredTables, result.DesiredDomains)
-	ex.addMatViews(result.Current.Views, result.Desired.Views)
+	ex.addMatViews(result.Current.Views)
 	ex.refuse = result.RefuseDirectives
 	parsed := parseStmts(result.Stmts)
 
@@ -246,7 +246,7 @@ func (client *Client) explainStmts(
 // shown, and a statement only the server can place reads as may rewrite.
 func (client *Client) explainStmtsOffline(result *diffAllResult, explain bool, rules *lint.PlanLinter) ([]string, []int, refusedBy, error) {
 	ex := newExplainer(client.Schemas, result.CurrentTables, result.DesiredTables, result.DesiredDomains)
-	ex.addMatViews(result.Current.Views, result.Desired.Views)
+	ex.addMatViews(result.Current.Views)
 	ex.offline = true
 	parsed := parseStmts(result.Stmts)
 	effects, _ := ex.classifyAll(parsed)
@@ -298,21 +298,13 @@ func newExplainer(
 	return ex
 }
 
-// addMatViews records the current materialized views by the name each has in
-// the plan, which is the new one when a -- pista:renamed-from renames it.
-func (ex *explainer) addMatViews(current, desired *orderedmap.Map[string, *model.View]) {
+// addMatViews records the current materialized views. The statements that
+// rename and drop them keep the record up to date.
+func (ex *explainer) addMatViews(current *orderedmap.Map[string, *model.View]) {
 	ex.matViews = map[string]*model.Table{}
 	for key, v := range current.All() {
 		if v.Materialized {
 			ex.matViews[key] = &model.Table{Schema: v.Schema, Name: v.Name}
-		}
-	}
-	for key, v := range desired.All() {
-		if v.RenameFrom == nil {
-			continue
-		}
-		if mv, ok := ex.matViews[*v.RenameFrom]; ok {
-			ex.matViews[key] = mv
 		}
 	}
 }
@@ -537,6 +529,13 @@ func (ex *explainer) classify(node *pg_query.Node) explainEffect {
 		return ex.classifyAlterDomain(node.GetAlterDomainStmt())
 	case node.GetCreateTableAsStmt() != nil:
 		return ex.classifyCreateTableAs(node.GetCreateTableAsStmt())
+	case node.GetRenameStmt().GetRenameType() == pg_query.ObjectType_OBJECT_MATVIEW:
+		rs := node.GetRenameStmt()
+		old := rangeVarIdent(rs.GetRelation())
+		if mv, ok := ex.matViews[old]; ok {
+			delete(ex.matViews, old)
+			ex.matViews[model.Ident(rs.GetRelation().GetSchemaname(), rs.GetNewname())] = mv
+		}
 	case node.GetDropStmt().GetRemoveType() == pg_query.ObjectType_OBJECT_MATVIEW:
 		// The view or table that takes the name after this is new, so an
 		// index build on it scans nothing that was there before the plan.
