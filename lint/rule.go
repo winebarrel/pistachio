@@ -76,6 +76,11 @@ type Linter struct {
 // Two rules with the same name are an error. stderr receives what the debug()
 // function prints and the warnings Run writes.
 func Load(paths []string, stderr io.Writer) (*Linter, error) {
+	return load(paths, stderr, kinds)
+}
+
+// load reads the rules in paths, whose on must be one of kinds.
+func load(paths []string, stderr io.Writer, kinds []parser.LintKind) (*Linter, error) {
 	var files []string
 	for _, path := range paths {
 		info, err := os.Stat(path)
@@ -118,7 +123,7 @@ func Load(paths []string, stderr io.Writer) (*Linter, error) {
 			return nil, err
 		}
 		for _, spec := range specs {
-			rule, err := compileRule(spec, file, envs)
+			rule, err := compileRule(spec, file, envs, kinds)
 			if err != nil {
 				return nil, err
 			}
@@ -161,7 +166,7 @@ func readRuleFile(file string) ([]ruleSpec, error) {
 	return rf.Rules, nil
 }
 
-func compileRule(spec ruleSpec, file string, envs map[parser.LintKind]*cel.Env) (*Rule, error) {
+func compileRule(spec ruleSpec, file string, envs map[parser.LintKind]*cel.Env, kinds []parser.LintKind) (*Rule, error) {
 	if spec.Name == "" {
 		return nil, fmt.Errorf("%s: a rule has no name", file)
 	}
@@ -173,6 +178,16 @@ func compileRule(spec ruleSpec, file string, envs map[parser.LintKind]*cel.Env) 
 
 	kind := parser.LintKind(spec.On)
 	if !slices.Contains(kinds, kind) {
+		// The other command reads this kind, so the file is in the wrong
+		// place rather than misspelled.
+		switch {
+		case kind == lintStatement:
+			return nil, fmt.Errorf("%s: on: statement is for --plan-rules of plan, apply and diff", where)
+		case variables[kind] != nil:
+			return nil, fmt.Errorf("%s: on: %s is for pista lint; --plan-rules takes on: statement", where, kind)
+		case slices.Contains(kinds, lintStatement):
+			return nil, fmt.Errorf("%s: on must be statement, not %q", where, spec.On)
+		}
 		return nil, fmt.Errorf("%s: on must be one of table, column, index, foreign_key or view, not %q", where, spec.On)
 	}
 	if spec.Assert == "" {
@@ -218,7 +233,7 @@ func compileRule(spec ruleSpec, file string, envs map[parser.LintKind]*cel.Env) 
 // compileLets compiles the values of let in order, each one with the values
 // before it declared. It returns env with every value declared, for assert.
 func compileLets(env *cel.Env, specs []letSpec, kind parser.LintKind, where string) ([]Let, *cel.Env, error) {
-	defined := append([]string{"doc"}, variables[kind]...)
+	defined := slices.Clone(variables[kind])
 	var lets []Let
 	for _, spec := range specs {
 		if spec.Name == "" {

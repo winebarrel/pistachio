@@ -30,6 +30,7 @@ type PlanOptions struct {
 	NoReadOnly               bool     `env:"PISTA_NO_READ_ONLY" help:"Open the database connection read-write. By default plan uses a read-only connection."`
 	Explain                  bool     `env:"PISTA_EXPLAIN" help:"Comment each statement that scans or rewrites a table with what it does, what its lock blocks, and the table's row and byte estimate from pg_class."`
 	RefuseHazard             []string `enum:"rewrite,scan,blocks-reads,blocks-writes" env:"PISTA_REFUSE_HAZARD" placeholder:"KIND" help:"Refuse the plan if it contains a statement of one of these kinds: rewrite, scan, blocks-reads, blocks-writes. The kinds are those of --explain. The plan is still printed, with each refused statement marked, and the exit code is 3. With --out, no plan file is written."`
+	PlanRules                []string `type:"path" env:"PISTA_PLAN_RULES" placeholder:"PATH" help:"Refuse the plan if a rule in these files is false for one of its statements: a rule file, or a directory of .yml and .yaml rule files (can be repeated). The plan is still printed, with each refused statement marked, and the exit code is 3. With --out, no plan file is written."`
 	Out                      string   `type:"path" env:"PISTA_OUT" placeholder:"FILE" help:"Also write the plan to this file, for pista apply-from to execute later. The plan is fixed when it is written: apply-from runs these statements, and only checks that the schema has not changed under them."`
 }
 
@@ -86,9 +87,10 @@ type PlanResult struct {
 	// InvalidIndexes warns about each managed index that is invalid, one
 	// comment per line.
 	InvalidIndexes string
-	// Refused is set when --refuse-hazard refused the plan. The plan is
+	// Refused is set when --refuse-hazard, -- pista:refuse-hazard or
+	// --plan-rules refused the plan. The plan is
 	// complete otherwise, so the caller prints it before reporting this.
-	Refused *HazardRefusedError
+	Refused *PlanRefusedError
 }
 
 func (client *Client) Plan(ctx context.Context, options *PlanOptions) (*PlanResult, error) {
@@ -100,6 +102,10 @@ func (client *Client) Plan(ctx context.Context, options *PlanOptions) (*PlanResu
 		options.PreSQL, options.PreSQLFile,
 		options.ConcurrentlyPreSQL, options.ConcurrentlyPreSQLFile,
 	)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := loadPlanRules(options.PlanRules)
 	if err != nil {
 		return nil, err
 	}
@@ -146,14 +152,13 @@ func (client *Client) Plan(ctx context.Context, options *PlanOptions) (*PlanResu
 	// catalog read.
 	var refused []int
 	var by refusedBy
-	if (options.Explain || len(options.RefuseHazard) > 0 || len(result.RefuseDirectives) > 0) && len(result.Stmts) > 0 {
+	if (options.Explain || len(options.RefuseHazard) > 0 || len(result.RefuseDirectives) > 0 || rules != nil) && len(result.Stmts) > 0 {
 		cat, err := catalog.NewCatalog(conn, client.Schemas)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create catalog: %w", err)
 		}
 		result.Stmts, refused, by, err = client.explainStmts(
-			ctx, cat, result.Stmts, result.CurrentTables, result.DesiredTables, result.DesiredDomains,
-			options.Explain, options.RefuseHazard, result.RefuseDirectives,
+			ctx, cat, result, options.Explain, options.RefuseHazard, rules,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to explain plan: %w", err)
@@ -281,7 +286,7 @@ func (client *Client) Plan(ctx context.Context, options *PlanOptions) (*PlanResu
 	}
 
 	return &PlanResult{
-		Refused:         newHazardRefusedError(len(refused), options.RefuseHazard, by, ""),
+		Refused:         newPlanRefusedError(len(refused), options.RefuseHazard, by, ""),
 		SQL:             strings.Join(stmts, "\n"),
 		DisallowedDrops: strings.Join(result.DisallowedDrops, "\n"),
 		Ignored:         strings.Join(result.Ignored, "\n"),

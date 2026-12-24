@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
@@ -23,13 +24,26 @@ type trace struct {
 	rule   string
 }
 
-// variables lists the variables a rule of each kind reads, besides doc.
+// variables lists the variables a rule of each kind reads.
 var variables = map[parser.LintKind][]string{
-	parser.LintTable:      {"table"},
-	parser.LintColumn:     {"table", "column"},
-	parser.LintIndex:      {"table", "index"},
-	parser.LintForeignKey: {"table", "fk"},
-	parser.LintView:       {"view"},
+	parser.LintTable:      {"doc", "table"},
+	parser.LintColumn:     {"doc", "table", "column"},
+	parser.LintIndex:      {"doc", "table", "index"},
+	parser.LintForeignKey: {"doc", "table", "fk"},
+	parser.LintView:       {"doc", "view"},
+	lintStatement:         {"stmt", "plan"},
+}
+
+// statementType is the CEL name NativeTypes gives Statement.
+var statementType = cel.ObjectType("lint.Statement")
+
+// variableTypes gives the variables that have a type of their own. CEL then
+// refuses a misspelled field when it compiles the rule, which matters for a
+// plan rule: a rule on a rare statement could go unevaluated for months. Any
+// other variable is read from JSON and is dyn.
+var variableTypes = map[string]*cel.Type{
+	"stmt": statementType,
+	"plan": cel.ListType(statementType),
 }
 
 // must returns v, and panics on an error that only a bug in this package can
@@ -56,6 +70,7 @@ func newEnvs(tr *trace) map[parser.LintKind]*cel.Env {
 		cel.OptionalTypes(),
 		ext.Regex(),
 		ext.Bindings(),
+		ext.NativeTypes(ext.ParseStructTag("json"), reflect.TypeFor[Statement]()),
 		// m.values() lists the values of a map. Most of the document is
 		// keyed by name, and the macros iterate a map's keys.
 		cel.Function("values",
@@ -76,9 +91,13 @@ func newEnvs(tr *trace) map[parser.LintKind]*cel.Env {
 
 	envs := map[parser.LintKind]*cel.Env{}
 	for kind, names := range variables {
-		opts := append([]cel.EnvOption{cel.Variable("doc", cel.DynType)}, funcs...)
+		opts := slices.Clone(funcs)
 		for _, name := range names {
-			opts = append(opts, cel.Variable(name, cel.DynType))
+			typ := cel.DynType
+			if t, ok := variableTypes[name]; ok {
+				typ = t
+			}
+			opts = append(opts, cel.Variable(name, typ))
 		}
 		envs[kind] = must(cel.NewEnv(opts...))
 	}

@@ -27,6 +27,7 @@ type DiffOptions struct {
 	NotNullViaNotValid       bool     `xor:"not-null-route" env:"PISTA_NOT_NULL_VIA_NOT_VALID" help:"Add NOT NULL to existing columns through a NOT NULL constraint added NOT VALID and then validated, so the table scan does not block reads and writes. Requires PostgreSQL 18. The same as -- pista:not-null-via-not-valid on every column."`
 	AssumeValidated          bool     `env:"PISTA_ASSUME_VALIDATED" help:"Treat every table constraint, domain constraint, and foreign key as validated: ignore NOT VALID and never emit VALIDATE CONSTRAINT."`
 	Explain                  bool     `env:"PISTA_EXPLAIN" help:"Comment each statement that scans or rewrites a table with what it does and what its lock blocks. No database is read, so no size is shown, and a type change or a default that calls a function reads as may rewrite."`
+	PlanRules                []string `type:"path" env:"PISTA_PLAN_RULES" placeholder:"PATH" help:"Refuse the plan if a rule in these files is false for one of its statements: a rule file, or a directory of .yml and .yaml rule files (can be repeated). The diff is still printed, with each refused statement marked, and the exit code is 3."`
 }
 
 // ValidateFiles checks the number of files. Without --git it is one per side;
@@ -46,6 +47,11 @@ func (options *DiffOptions) ValidateFiles() error {
 // left out.
 func (client *Client) Diff(options *DiffOptions) (*PlanResult, error) {
 	if err := client.validateSchemas(); err != nil {
+		return nil, err
+	}
+
+	rules, err := loadPlanRules(options.PlanRules)
+	if err != nil {
 		return nil, err
 	}
 
@@ -90,14 +96,20 @@ func (client *Client) Diff(options *DiffOptions) (*PlanResult, error) {
 		return nil, err
 	}
 
-	if options.Explain {
-		result.Stmts = client.explainStmtsOffline(result.Stmts, result.CurrentTables, result.DesiredTables, result.DesiredDomains)
+	var refused []int
+	var by refusedBy
+	if options.Explain || rules != nil {
+		result.Stmts, refused, by, err = client.explainStmtsOffline(result, options.Explain, rules)
+		if err != nil {
+			return nil, fmt.Errorf("failed to explain diff: %w", err)
+		}
 	}
 
 	// A -- pista:execute statement is not part of the diff: it is not schema
 	// state, and its check SQL cannot be evaluated without a database. apply
 	// runs execute statements as usual.
 	return &PlanResult{
+		Refused:         newPlanRefusedError(len(refused), nil, by, ""),
 		SQL:             strings.Join(result.Stmts, "\n"),
 		DisallowedDrops: strings.Join(result.DisallowedDrops, "\n"),
 		Ignored:         strings.Join(result.Ignored, "\n"),

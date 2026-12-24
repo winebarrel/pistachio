@@ -115,6 +115,11 @@ type diffAllResult struct {
 	CurrentTables  *orderedmap.Map[string, *model.Table]
 	DesiredTables  *orderedmap.Map[string, *model.Table]
 	DesiredDomains *orderedmap.Map[string, *model.Domain]
+	// Current and Desired are the two sides the diff compared, after the
+	// filters. A plan rule reads them for what a statement does not say: the
+	// table of an index a DROP INDEX names, and which kind of type a DROP TYPE
+	// drops.
+	Current, Desired *schemaObjects
 	// RefuseDirectives holds, per desired table, the kinds
 	// -- pista:refuse-hazard gives it. It is read before the filters.
 	RefuseDirectives map[string]hazardSet
@@ -533,17 +538,18 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 		return nil, fmt.Errorf("failed to diff routines: %w", err)
 	}
 
+	desiredObjects := &schemaObjects{
+		Tables:         desiredTables,
+		Views:          desiredViews,
+		Enums:          desiredEnums,
+		Domains:        desiredDomains,
+		CompositeTypes: desiredCompositeTypes,
+		Sequences:      desiredSequences,
+		Routines:       desiredRoutines,
+	}
 	stmts := orderStatements(
 		narrowed,
-		&schemaObjects{
-			Tables:         desiredTables,
-			Views:          desiredViews,
-			Enums:          desiredEnums,
-			Domains:        desiredDomains,
-			CompositeTypes: desiredCompositeTypes,
-			Sequences:      desiredSequences,
-			Routines:       desiredRoutines,
-		},
+		desiredObjects,
 		&objectDiffs{
 			Tables:         tableDiff,
 			Views:          viewDiff,
@@ -587,6 +593,8 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 		CurrentTables:         currentTables,
 		DesiredTables:         desiredTables,
 		DesiredDomains:        desiredDomains,
+		Current:               narrowed,
+		Desired:               desiredObjects,
 		RefuseDirectives:      refuse,
 		DroppedViews:          viewDiff.DroppedViews,
 		RetypedColumns:        tableDiff.RetypedColumns,

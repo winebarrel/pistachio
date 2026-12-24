@@ -13,6 +13,7 @@ import (
 	"github.com/winebarrel/orderedmap/v2"
 	"github.com/winebarrel/pistachio/catalog"
 	"github.com/winebarrel/pistachio/internal/pgast"
+	"github.com/winebarrel/pistachio/lint"
 	"github.com/winebarrel/pistachio/model"
 )
 
@@ -167,22 +168,20 @@ type explainer struct {
 
 // explainStmts returns the statements with the comment prepended to each one
 // that scans or rewrites a table, when explain is set, and to each one that
-// refuse or the -- pista:refuse-hazard directives match, which it also
+// refuse, the -- pista:refuse-hazard directives or rules refuse, which it also
 // returns the positions of. Without explain no size is read, and a statement
 // nothing refuses takes no comment.
 func (client *Client) explainStmts(
 	ctx context.Context,
 	cat *catalog.Catalog,
-	stmts []string,
-	current, desired *orderedmap.Map[string, *model.Table],
-	domains *orderedmap.Map[string, *model.Domain],
+	result *diffAllResult,
 	explain bool,
 	refuse hazardSet,
-	directives map[string]hazardSet,
+	rules *lint.PlanLinter,
 ) ([]string, []int, refusedBy, error) {
-	ex := newExplainer(client.Schemas, current, desired, domains)
-	ex.refuse = directives
-	parsed := parseStmts(stmts)
+	ex := newExplainer(client.Schemas, result.CurrentTables, result.DesiredTables, result.DesiredDomains)
+	ex.refuse = result.RefuseDirectives
+	parsed := parseStmts(result.Stmts)
 
 	var changes []catalog.TypeChange
 	var funcs []string
@@ -228,22 +227,28 @@ func (client *Client) explainStmts(
 		}
 	}
 
-	out, refused, by := ex.annotate(stmts, effects, explain, refuse)
+	violations, err := lintStmts(rules, result, parsed, effects)
+	if err != nil {
+		return nil, nil, refusedBy{}, err
+	}
+
+	out, refused, by := ex.annotate(result.Stmts, effects, violations, explain, refuse)
 	return out, refused, by, nil
 }
 
 // explainStmtsOffline is explainStmts without a server, for diff. No size is
 // shown, and a statement only the server can place reads as may rewrite.
-func (client *Client) explainStmtsOffline(
-	stmts []string,
-	current, desired *orderedmap.Map[string, *model.Table],
-	domains *orderedmap.Map[string, *model.Domain],
-) []string {
-	ex := newExplainer(client.Schemas, current, desired, domains)
+func (client *Client) explainStmtsOffline(result *diffAllResult, explain bool, rules *lint.PlanLinter) ([]string, []int, refusedBy, error) {
+	ex := newExplainer(client.Schemas, result.CurrentTables, result.DesiredTables, result.DesiredDomains)
 	ex.offline = true
-	effects, _ := ex.classifyAll(parseStmts(stmts))
-	out, _, _ := ex.annotate(stmts, effects, true, nil)
-	return out
+	parsed := parseStmts(result.Stmts)
+	effects, _ := ex.classifyAll(parsed)
+	violations, err := lintStmts(rules, result, parsed, effects)
+	if err != nil {
+		return nil, nil, refusedBy{}, err
+	}
+	out, refused, by := ex.annotate(result.Stmts, effects, violations, explain, nil)
+	return out, refused, by, nil
 }
 
 // newExplainer indexes the current tables by parent and the desired rename
@@ -363,31 +368,40 @@ func (ex *explainer) classifyAll(parsed []*pg_query.Node) ([]explainEffect, bool
 	return effects, sized
 }
 
-// annotate prepends each statement's comment, if it has one, and returns the
-// positions of the statements refuse or a directive matches, and which of the
-// two did. A refused statement's comment starts with "-- refused:" in place
-// of "--", so it still takes one line.
-func (ex *explainer) annotate(stmts []string, effects []explainEffect, explain bool, refuse hazardSet) ([]string, []int, refusedBy) {
+// annotate prepends each statement's comments, if it has any, and returns the
+// positions of the refused statements, and what refused them: refuse, a
+// directive or a plan rule. When refuse or a directive did, the comment of
+// --explain starts with "-- refused:" in place of "--", so it still takes one
+// line. Each violated plan rule takes a line of its own above it.
+func (ex *explainer) annotate(stmts []string, effects []explainEffect, violations map[int][]lint.PlanViolation, explain bool, refuse hazardSet) ([]string, []int, refusedBy) {
 	out := make([]string, len(stmts))
 	var refused []int
 	var by refusedBy
 	for i, sql := range stmts {
-		out[i] = sql
-		line := ex.render(effects[i])
-		if line == "" {
-			continue
+		var lines []string
+		for _, v := range violations[i] {
+			lines = append(lines, planViolationComment(v))
 		}
-		byFlag := refuse.matches(effects[i])
-		byDirective := ex.refusedByDirective(effects[i])
-		if byFlag || byDirective {
-			line = "-- refused: " + strings.TrimPrefix(line, "-- ")
+		byRule := len(lines) > 0
+
+		var byFlag, byDirective bool
+		if line := ex.render(effects[i]); line != "" {
+			byFlag = refuse.matches(effects[i])
+			byDirective = ex.refusedByDirective(effects[i])
+			if byFlag || byDirective {
+				lines = append(lines, "-- refused: "+strings.TrimPrefix(line, "-- "))
+			} else if explain {
+				lines = append(lines, line)
+			}
+		}
+
+		if byFlag || byDirective || byRule {
 			refused = append(refused, i)
 			by.flag = by.flag || byFlag
 			by.directive = by.directive || byDirective
-		} else if !explain {
-			continue
+			by.rule = by.rule || byRule
 		}
-		out[i] = line + "\n" + sql
+		out[i] = strings.Join(append(lines, sql), "\n")
 	}
 	return out, refused, by
 }

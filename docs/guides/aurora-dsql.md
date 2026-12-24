@@ -62,6 +62,7 @@ DSQL can make these changes only in `CREATE TABLE`, or not at all. `plan` fails 
 | `--bulk-alter` | DSQL does not lock or rewrite a table for DDL, so combining statements does not help. |
 | `--explain` | DSQL does not keep the size estimates that `--explain` reads. |
 | `--refuse-hazard` | DSQL does not lock or rewrite a table for DDL. |
+| `--plan-rules` | The rules read PostgreSQL statements, not those of DSQL such as `CREATE INDEX ASYNC`. |
 
 `apply-from` reads the engine from the plan file and rejects the same options.
 

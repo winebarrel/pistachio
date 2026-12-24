@@ -88,12 +88,15 @@ The [general options](index.md#general-options) apply as well.
 `--explain`
 :   Add a comment to each statement that scans or rewrites a table. The comment says what the statement does and what its lock blocks. No database is read, so no size is shown. A type change, or a default that calls a function, is reported as `may rewrite`. The environment variable is `PISTA_EXPLAIN`. See [Explaining a plan](../../guides/explaining-plans.md#in-a-diff).
 
+`--plan-rules=`*path*
+:   Refuse the diff if a rule is false for one of its statements. *path* is a rule file, or a directory whose `.yml` and `.yaml` files are read. Repeat the option, or separate the paths with commas, to read more than one. The diff is still printed. A `-- refused:` comment with the name and the message of the rule comes before each refused statement, and the exit status is 3. The environment variable is `PISTA_PLAN_RULES`. See [Checking a plan against rules](../../guides/plan-rules.md).
+
 `--check`
 :   Exit with 2 when the diff contains executable DDL. The environment variable is `PISTA_CHECK`.
 
 ## Exit status
 
-The exit status is 0 when the diff was printed, 1 on error, and 80 on a usage error. With `--check`, it is 2 when the diff contains executable DDL. A skipped drop alone exits with 0.
+The exit status is 0 when the diff was printed, 1 on error, and 80 on a usage error. With `--check`, it is 2 when the diff contains executable DDL. It is 3 when `--plan-rules` refuses the diff, even with `--check`. A skipped drop alone exits with 0.
 
 ## Environment
 

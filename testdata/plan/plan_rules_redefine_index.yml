@@ -1,0 +1,40 @@
+init: |
+  CREATE TABLE public.posts (
+      id integer NOT NULL,
+      a integer,
+      b integer
+  );
+  CREATE INDEX posts_changed ON public.posts USING btree (a);
+  CREATE INDEX posts_old ON public.posts USING btree (b);
+  CREATE INDEX posts_renamed_from ON public.posts USING btree (id);
+desired: |
+  CREATE TABLE public.posts (
+      id integer NOT NULL,
+      a integer,
+      b integer
+  );
+  CREATE INDEX posts_changed ON public.posts USING btree (a, b);
+  -- pista:replaces posts_old
+  CREATE INDEX posts_new ON public.posts USING btree (b, a);
+  -- pista:renamed-from posts_renamed_from
+  CREATE INDEX posts_renamed ON public.posts USING btree (id);
+plan_rules: |
+  rules:
+    - name: no-redefine-index
+      on: statement
+      when: stmt.action == "drop" && stmt.kind == "index"
+      let:
+        - name: recreated
+          expr: >-
+            plan.exists(s, s.action == "create" && s.kind == "index"
+              && s.schema == stmt.schema && s.name == stmt.name)
+      assert: "!recreated"
+      message: create the index under a new name with -- pista:replaces
+plan: |
+  ALTER INDEX public.posts_renamed_from RENAME TO posts_renamed;
+  -- refused: no-redefine-index: create the index under a new name with -- pista:replaces
+  DROP INDEX public.posts_changed;
+  CREATE INDEX posts_changed ON public.posts USING btree (a, b);
+  CREATE INDEX posts_new ON public.posts USING btree (b, a);
+  DROP INDEX public.posts_old;
+refused: 1 statement refused by --plan-rules

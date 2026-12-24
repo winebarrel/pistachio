@@ -46,45 +46,51 @@ func (s hazardSet) matches(eff explainEffect) bool {
 }
 
 // refusedBy says what refused a plan: --refuse-hazard, a
-// -- pista:refuse-hazard on a table, or both.
+// -- pista:refuse-hazard on a table, a rule of --plan-rules, or several.
 type refusedBy struct {
 	flag      bool
 	directive bool
+	rule      bool
 }
 
-// HazardRefusedError is returned when --refuse-hazard or a
-// -- pista:refuse-hazard refuses the plan. The CLI exits with code 3 on it.
-// Kinds are those of --refuse-hazard, set when the flag refused a statement,
-// and Directive is set when a directive did. Stmts holds the refused
+// PlanRefusedError is returned when --refuse-hazard, a
+// -- pista:refuse-hazard or a rule of --plan-rules refuses the plan. The CLI
+// exits with code 3 on it. Kinds are those of --refuse-hazard, set when the
+// flag refused a statement, Directive is set when a directive did, and Rule
+// when a rule did. Stmts holds the refused
 // statements with their comments, for apply, which writes no plan to show
 // them in.
-type HazardRefusedError struct {
+type PlanRefusedError struct {
 	Count     int
 	Kinds     []string
 	Directive bool
+	Rule      bool
 	Stmts     string
 }
 
-// newHazardRefusedError returns the error for a plan with count refused
+// newPlanRefusedError returns the error for a plan with count refused
 // statements, or nil when there are none.
-func newHazardRefusedError(count int, kinds []string, by refusedBy, stmts string) *HazardRefusedError {
+func newPlanRefusedError(count int, kinds []string, by refusedBy, stmts string) *PlanRefusedError {
 	if count == 0 {
 		return nil
 	}
-	e := &HazardRefusedError{Count: count, Directive: by.directive, Stmts: stmts}
+	e := &PlanRefusedError{Count: count, Directive: by.directive, Rule: by.rule, Stmts: stmts}
 	if by.flag {
 		e.Kinds = kinds
 	}
 	return e
 }
 
-func (e *HazardRefusedError) Error() string {
+func (e *PlanRefusedError) Error() string {
 	var by []string
 	if len(e.Kinds) > 0 {
 		by = append(by, "--refuse-hazard="+strings.Join(e.Kinds, ","))
 	}
 	if e.Directive {
 		by = append(by, "-- pista:refuse-hazard")
+	}
+	if e.Rule {
+		by = append(by, "--plan-rules")
 	}
 	msg := fmt.Sprintf("%s refused by %s", pluralize(e.Count, "statement"), strings.Join(by, " and "))
 	if e.Stmts != "" {

@@ -36,6 +36,10 @@ type diffTestCase struct {
 	// Explain sets --explain, so the diff carries a comment before each
 	// statement that scans or rewrites a table.
 	Explain bool `yaml:"explain,omitempty"`
+	// PlanRules holds the content of a rule file for --plan-rules, and Refused
+	// the message the diff is refused with.
+	PlanRules string `yaml:"plan_rules,omitempty"`
+	Refused   string `yaml:"refused,omitempty"`
 }
 
 // TestDiff runs the fixture suite. Diff reads no database, so unlike the plan
@@ -83,6 +87,7 @@ func TestDiff(t *testing.T) {
 				BulkAlter:                tc.BulkAlter,
 				AssumeValidated:          tc.AssumeValidated,
 				Explain:                  tc.Explain,
+				PlanRules:                writePlanRules(t, tc.PlanRules),
 			})
 			if tc.Error != "" {
 				require.Error(t, err)
@@ -95,6 +100,12 @@ func TestDiff(t *testing.T) {
 			assert.Equal(t, strings.TrimSpace(tc.Ignored), strings.TrimSpace(got.Ignored))
 			assert.Equal(t, got.SQL != "", got.HasChanges, "HasChanges must match presence of executable SQL")
 			assertExpectedCount(t, tc.Count, got.Count)
+			if tc.Refused != "" {
+				require.NotNil(t, got.Refused, "Refused")
+				assert.Equal(t, tc.Refused, got.Refused.Error())
+			} else {
+				assert.Nil(t, got.Refused, "Refused")
+			}
 		})
 	}
 }

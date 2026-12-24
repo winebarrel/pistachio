@@ -80,6 +80,7 @@ nav:
           - guides/filtering.md
           - guides/transactions.md
           - guides/explaining-plans.md
+          - guides/plan-rules.md
           - guides/plan-files.md
           - guides/exclusive-apply.md
           - guides/aurora-dsql.md

@@ -145,6 +145,9 @@ These options shape the DDL. `plan --out` writes the result into the plan file.
 `--refuse-hazard=`*kind*[,...]
 :   Refuse the plan if it contains a statement of one of the given kinds. *kind* is `rewrite`, `scan`, `blocks-reads` or `blocks-writes`. The plan is still printed. A `-- refused:` comment comes before each refused statement, and the exit status is 3. With `--out`, no plan file is written. This option cannot be used with `--engine dsql`. The environment variable is `PISTA_REFUSE_HAZARD`. The [`-- pista:refuse-hazard`](../directives.md#-pistarefuse-hazard) directive does the same for one table. See [Refusing statements](../../guides/explaining-plans.md#refusing-statements).
 
+`--plan-rules=`*path*
+:   Refuse the plan if a rule is false for one of its statements. *path* is a rule file, or a directory whose `.yml` and `.yaml` files are read. Repeat the option, or separate the paths with commas, to read more than one. The plan is still printed. A `-- refused:` comment with the name and the message of the rule comes before each refused statement, and the exit status is 3. With `--out`, no plan file is written. This option cannot be used with `--engine dsql`. The environment variable is `PISTA_PLAN_RULES`. See [Checking a plan against rules](../../guides/plan-rules.md).
+
 `--out=`*file*
 :   Also write the plan to *file*, for [`pista apply-from`](apply-from.md). The plan is fixed when it is written. `apply-from` runs these statements. It checks only that the schema has not changed since and that the server's major version is the same. A `-- pista:execute` check is evaluated now. A check that cannot be evaluated is an error. The environment variable is `PISTA_OUT`. See [Plan files](../../guides/plan-files.md).
 
@@ -153,7 +156,7 @@ These options shape the DDL. `plan --out` writes the result into the plan file.
 
 ## Exit status
 
-The exit status is 0 when the plan was printed, 1 on error, and 80 on a usage error. With `--check`, it is 2 when the plan contains executable DDL. It is 3 when `--refuse-hazard` or `-- pista:refuse-hazard` refuses the plan, even with `--check`. A skipped drop alone is not executable DDL, so the exit status is 0.
+The exit status is 0 when the plan was printed, 1 on error, and 80 on a usage error. With `--check`, it is 2 when the plan contains executable DDL. It is 3 when `--refuse-hazard`, `-- pista:refuse-hazard` or `--plan-rules` refuses the plan, even with `--check`. A skipped drop alone is not executable DDL, so the exit status is 0.
 
 ## Environment
 

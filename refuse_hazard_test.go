@@ -101,7 +101,7 @@ func TestApply_RefuseHazard(t *testing.T) {
 		PreSQL:       "CREATE TABLE public.pre_sql_ran (id integer);",
 		RefuseHazard: []string{"blocks-reads", "blocks-writes"},
 	}, &buf)
-	var refused *HazardRefusedError
+	var refused *PlanRefusedError
 	require.ErrorAs(t, err, &refused)
 	assert.Equal(t, `1 statement refused by --refuse-hazard=blocks-reads,blocks-writes:
 -- refused: scan, blocks reads and writes: public.orders
@@ -139,7 +139,7 @@ func TestApply_RefuseHazardDirective(t *testing.T) {
 
 	var buf bytes.Buffer
 	_, err := client.Apply(ctx, &ApplyOptions{Files: []string{desiredFile}}, &buf)
-	var refused *HazardRefusedError
+	var refused *PlanRefusedError
 	require.ErrorAs(t, err, &refused)
 	assert.Equal(t, `1 statement refused by -- pista:refuse-hazard:
 -- refused: scan, blocks reads and writes: public.orders

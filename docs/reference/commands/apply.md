@@ -132,6 +132,9 @@ The [general options](index.md#general-options) apply as well.
 `--refuse-hazard=`*kind*[,...]
 :   Refuse the plan if it contains a statement of one of the given kinds. *kind* is `rewrite`, `scan`, `blocks-reads` or `blocks-writes`. Nothing is run. The error lists the refused statements, and the exit status is 3. This option cannot be used with `--engine dsql`. The environment variable is `PISTA_REFUSE_HAZARD`. The [`-- pista:refuse-hazard`](../directives.md#-pistarefuse-hazard) directive does the same for one table. See [Refusing statements](../../guides/explaining-plans.md#refusing-statements).
 
+`--plan-rules=`*path*
+:   Refuse the plan if a rule is false for one of its statements. *path* is a rule file, or a directory whose `.yml` and `.yaml` files are read. Repeat the option, or separate the paths with commas, to read more than one. Nothing is run. The error lists the refused statements, and the exit status is 3. This option cannot be used with `--engine dsql`. The environment variable is `PISTA_PLAN_RULES`. See [Checking a plan against rules](../../guides/plan-rules.md).
+
 `--allow-meta-key=`[*kind*`:`]*key*[,...]
 :   Allow only the given keys in [`-- pista:meta`](../directives.md#-pistameta). *kind* is `table`, `column` or `view`, and limits the key to that kind of object. `view` covers materialized views. A key without *kind* is allowed on all of them. Any other key is an error, and nothing is run. Without this option, every key is allowed. The environment variable is `PISTA_ALLOW_META_KEY`. See [Limiting the keys](../../guides/metadata.md#limiting-the-keys).
 
