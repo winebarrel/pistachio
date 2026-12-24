@@ -1,0 +1,17 @@
+# A materialized view whose query reads an existing one scans it. One the same
+# plan creates holds nothing from before the plan.
+explain: true
+current: |
+  CREATE TABLE public.t (a integer);
+  CREATE MATERIALIZED VIEW public.v AS SELECT a FROM public.t;
+desired: |
+  CREATE TABLE public.t (a integer);
+  CREATE MATERIALIZED VIEW public.v AS SELECT a FROM public.t;
+  CREATE MATERIALIZED VIEW public.w AS SELECT a FROM public.v;
+  CREATE MATERIALIZED VIEW public.x AS SELECT a FROM public.w;
+diff: |
+  -- scan, blocks nothing: public.v
+  CREATE MATERIALIZED VIEW public.w AS
+  SELECT a FROM public.v;
+  CREATE MATERIALIZED VIEW public.x AS
+  SELECT a FROM public.w;

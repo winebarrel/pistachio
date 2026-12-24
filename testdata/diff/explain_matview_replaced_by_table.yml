@@ -1,0 +1,16 @@
+# The table that takes the name of a dropped materialized view is new and
+# empty, so its index build is no scan.
+explain: true
+current: |
+  CREATE TABLE public.t (a integer);
+  CREATE MATERIALIZED VIEW public.v AS SELECT a FROM public.t;
+desired: |
+  CREATE TABLE public.t (a integer);
+  CREATE TABLE public.v (a integer);
+  CREATE INDEX v_a ON public.v USING btree (a);
+diff: |
+  DROP MATERIALIZED VIEW public.v;
+  CREATE TABLE public.v (
+      a integer
+  );
+  CREATE INDEX v_a ON public.v USING btree (a);

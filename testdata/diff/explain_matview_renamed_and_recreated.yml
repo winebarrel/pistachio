@@ -1,0 +1,17 @@
+# A definition change next to a rename drops the view under its old name and
+# creates it under the new one, so its index build is no scan of the old view.
+explain: true
+current: |
+  CREATE TABLE public.t (a integer, b integer);
+  CREATE MATERIALIZED VIEW public.v AS SELECT a FROM public.t;
+desired: |
+  CREATE TABLE public.t (a integer, b integer);
+  -- pista:renamed-from v
+  CREATE MATERIALIZED VIEW public.w AS SELECT b FROM public.t;
+  CREATE INDEX w_b ON public.w USING btree (b);
+diff: |
+  DROP MATERIALIZED VIEW public.v;
+  -- scan, blocks nothing: public.t
+  CREATE MATERIALIZED VIEW public.w AS
+  SELECT b FROM public.t;
+  CREATE INDEX w_b ON public.w USING btree (b);
