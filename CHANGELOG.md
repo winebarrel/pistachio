@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.97.0] - 2026-12-24
 
 * Add `--plan-rules` to `plan`, `apply` and `diff`. It checks each statement of the plan against rules written in CEL, in the file format of `lint` with `on: statement`. A rule can refuse, for example, a change to an index that keeps its name, or any `DROP INDEX`. A refused plan exits with 3. The repository has a rule in `rules/plan/` to copy.
 
@@ -1063,7 +1063,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.96.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.0...HEAD
+[1.97.0]: https://github.com/winebarrel/pistachio/compare/v1.96.0...v1.97.0
 [1.96.0]: https://github.com/winebarrel/pistachio/compare/v1.95.2...v1.96.0
 [1.95.2]: https://github.com/winebarrel/pistachio/compare/v1.95.1...v1.95.2
 [1.95.1]: https://github.com/winebarrel/pistachio/compare/v1.95.0...v1.95.1
