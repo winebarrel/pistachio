@@ -151,6 +151,16 @@ CREATE TABLE public.users (
 );
 ```
 
+The comments after the labels of `CREATE TYPE ... AS ENUM (...)` are aligned by the same rules:
+
+```sql
+CREATE TYPE public.status AS ENUM (
+    'draft',     -- not visible
+    'published', -- visible to everyone
+    'archived'   -- read only
+);
+```
+
 A constraint and a comment after it are not aligned. Neither is a type that starts on another line than its column name, nor a comment that is on another line than the column name. The width is counted in characters.
 
 The option is off by default, and a run without it removes the alignment again. To use it for every run, set `align: true` in the [config file](../reference/configuration.md). `pista dump` reads the same key.

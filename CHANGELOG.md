@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* `pista fmt --align` also aligns the comments after the labels of an enum. A file with such comments may need `pista fmt --align` again.
+
 ## [1.97.0] - 2026-12-24
 
 * Add `--plan-rules` to `plan`, `apply` and `diff`. It checks each statement of the plan against rules written in CEL, in the file format of `lint` with `on: statement`. A rule can refuse, for example, a change to an index that keeps its name, or any `DROP INDEX`. A refused plan exits with 3. The repository has a rule in `rules/plan/` to copy.
