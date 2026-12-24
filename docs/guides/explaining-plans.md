@@ -57,7 +57,7 @@ The lock differs between them:
 - a plain `CREATE INDEX` takes SHARE
 - the rest take ACCESS EXCLUSIVE
 
-`ALTER DOMAIN` scans every table with a column of the domain when it sets NOT NULL, adds a validated constraint, or validates one. `CREATE MATERIALIZED VIEW` scans the tables that its query reads.
+`ALTER DOMAIN` scans every table with a column of the domain when it sets NOT NULL, adds a validated constraint, or validates one. `CREATE MATERIALIZED VIEW` scans the tables and the materialized views that its query reads.
 
 Everything else changes only the catalog and gets no comment:
 

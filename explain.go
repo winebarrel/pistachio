@@ -140,8 +140,8 @@ type explainer struct {
 	children map[string][]*model.Table
 	// matViews holds the materialized views that exist before the plan, by the
 	// name each has after the statements read so far. The value carries the
-	// current name for the size and nothing else. An index build is the only
-	// statement that scans one.
+	// current name for the size and nothing else. An index build on one and a
+	// CREATE MATERIALIZED VIEW that reads one scan it.
 	matViews map[string]*model.Table
 	// tableAlias maps a table's new name to its current one.
 	tableAlias map[string]string
@@ -1097,7 +1097,11 @@ func (ex *explainer) classifyCreateTableAs(cas *pg_query.CreateTableAsStmt) expl
 			return n
 		}
 		for _, candidate := range ex.resolveRangeVar(rv) {
-			if t, ok := ex.current.GetOk(candidate); ok {
+			t, ok := ex.current.GetOk(candidate)
+			if !ok {
+				t, ok = ex.matViews[candidate]
+			}
+			if ok {
 				eff.addTarget(ex.target(candidate, t, true))
 				break
 			}

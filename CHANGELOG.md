@@ -8,7 +8,7 @@
 
 * `debug()` in a lint rule writes the keys of an object in the same order on every run.
 
-* `--explain` comments a `CREATE INDEX` on an existing materialized view as a scan, as it does one on a table. `--refuse-hazard` refuses it for `scan`, and for `blocks-writes` when it is not `CONCURRENTLY`. Both passed over it.
+* `--explain` comments a `CREATE INDEX` on an existing materialized view as a scan, as it does one on a table. `--refuse-hazard` refuses it for `scan`, and for `blocks-writes` when it is not `CONCURRENTLY`. A `CREATE MATERIALIZED VIEW` that reads an existing materialized view is a scan of it too. Both options passed over these statements.
 
 ## [1.96.0] - 2026-12-23
 
