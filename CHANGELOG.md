@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.97.2] - 2026-12-26
 
 * Fix `DROP TYPE` failing with `other objects depend on it` after a column with a default changes from an enum to another type. When the plan drops the enum, it now also sets the default again, because the default in the database still names the enum. This also covers a column whose type an earlier apply changed.
 * Fix `pista diff` with `-n` planning a type change for a column of a renamed type, when the schema files write the names without a schema.
@@ -1072,7 +1072,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.1...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.2...HEAD
+[1.97.2]: https://github.com/winebarrel/pistachio/compare/v1.97.1...v1.97.2
 [1.97.1]: https://github.com/winebarrel/pistachio/compare/v1.97.0...v1.97.1
 [1.97.0]: https://github.com/winebarrel/pistachio/compare/v1.96.0...v1.97.0
 [1.96.0]: https://github.com/winebarrel/pistachio/compare/v1.95.2...v1.96.0
