@@ -1,0 +1,14 @@
+# The drop policy keeps the current trigger, so the comment written for the new
+# one is not set on it.
+drop_policy:
+  allow_drop: []
+current: |
+  CREATE TABLE public.users (id integer NOT NULL);
+  CREATE TRIGGER users_check BEFORE INSERT ON public.users FOR EACH ROW EXECUTE FUNCTION public.check_user();
+desired: |
+  CREATE TABLE public.users (id integer NOT NULL);
+  CREATE CONSTRAINT TRIGGER users_check AFTER INSERT ON public.users DEFERRABLE FOR EACH ROW EXECUTE FUNCTION public.check_user();
+  COMMENT ON TRIGGER users_check ON public.users IS 'checked at commit';
+diff: ""
+disallowed_drops: |
+  -- skipped: DROP TRIGGER users_check ON public.users;

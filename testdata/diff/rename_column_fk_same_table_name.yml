@@ -1,0 +1,24 @@
+# The foreign key references a table of the same name in another schema, so
+# the rename leaves the referenced column alone and the key is not recreated.
+schemas: [public, app]
+current: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE app.users (
+      id integer NOT NULL
+  );
+  ALTER TABLE ONLY app.users ADD CONSTRAINT users_id_fkey FOREIGN KEY (id) REFERENCES public.users(id);
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE app.users (
+      -- pista:renamed-from id
+      user_id integer NOT NULL
+  );
+  ALTER TABLE ONLY app.users ADD CONSTRAINT users_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+diff: |
+  ALTER TABLE app.users RENAME COLUMN id TO user_id;
