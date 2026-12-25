@@ -8,16 +8,19 @@
 # .github/workflows/release.yml has them. The checks are:
 #
 #   - the new tag points at the pinned digest
+#   - the image is signed by the release workflow of goreleaser-cross, run for
+#     that tag
 #   - goreleaser is the one in the goreleaser image of the same version
 #   - Go is the one go.dev distributes
 #   - the layers with the C toolchains, the configuration and entrypoint.sh
 #     are unchanged
 #
 # The last fails on a change that can be legitimate, such as a new osxcross. A
-# person has to look at it. Nothing else in the layers after osxcross is
-# checked: the apt packages, cosign and docker-buildx, or a file there that
-# replaces one of a toolchain layer. Only linux/amd64, the platform the release
-# runs on, is checked.
+# person has to look at it. For the rest of the layers after osxcross, the
+# signature is the only check: the apt packages, cosign and docker-buildx, or a
+# file there that replaces one of a toolchain layer. It tells who built the
+# image, not that what went into it is sound. Apart from the signature, only
+# linux/amd64, the platform the release runs on, is checked.
 
 set -euo pipefail
 
@@ -27,6 +30,7 @@ if [ $# -ne 2 ]; then
 fi
 
 repo=docker.io/goreleaser/goreleaser-cross
+cosign=gcr.io/projectsigstore/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d
 old=$1
 new=$2
 
@@ -36,6 +40,7 @@ if [[ ! $new =~ ^(v([0-9.]+)(-[0-9]+)?-(v[0-9.]+))@(sha256:[0-9a-f]{64})$ ]]; th
 fi
 tag=${BASH_REMATCH[1]}
 go_version=${BASH_REMATCH[2]}
+git_tag=v$go_version${BASH_REMATCH[3]}
 goreleaser_version=${BASH_REMATCH[4]}
 digest=${BASH_REMATCH[5]}
 
@@ -52,6 +57,15 @@ check() {
         echo "NG: $what"
         failed=1
     fi
+}
+
+# verify_signature checks that the image was signed in GitHub Actions by the
+# workflow that releases goreleaser-cross.
+verify_signature() {
+    docker run -q --rm "$cosign" verify \
+        --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+        --certificate-identity="https://github.com/goreleaser/goreleaser-cross/.github/workflows/release.yaml@refs/tags/$git_tag" \
+        "$repo@$digest" >/dev/null
 }
 
 # extract IMAGE PATH DEST copies a path out of an image without running it.
@@ -75,6 +89,8 @@ image_config() {
 
 tag_digest=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$repo:$tag" | jq -r .digest)
 check "$tag points at the pinned digest" [ "$tag_digest" = "$digest" ]
+
+check "the image is signed by the release workflow for $git_tag" verify_signature
 
 image_config "$old" >"$tmp/old.json"
 image_config "$new" >"$tmp/new.json"
