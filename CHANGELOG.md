@@ -2,6 +2,11 @@
 
 # Changelog
 
+## [Unreleased]
+
+* Fix `DROP TYPE` failing with `other objects depend on it` after a column with a default changes from an enum to another type. When the plan drops the enum, it now also sets the default again, because the default in the database still names the enum. This also covers a column whose type an earlier apply changed.
+* Fix `pista diff` with `-n` planning a type change for a column of a renamed type, when the schema files write the names without a schema.
+
 ## [1.97.1] - 2026-12-24
 
 * `pista fmt --align` also aligns the comments after the labels of an enum. A file with such comments may need `pista fmt --align` again.

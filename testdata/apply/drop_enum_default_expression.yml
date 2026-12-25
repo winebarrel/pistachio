@@ -1,0 +1,19 @@
+# The enum is named inside the expression, not only by a cast around it.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT CASE WHEN true THEN 'new'::public.status ELSE 'done'::public.status END
+  );
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT CASE WHEN true THEN 'new' ELSE 'done' END
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      status text DEFAULT
+      CASE
+      WHEN true THEN 'new'::text
+      ELSE 'done'::text
+      END
+  );

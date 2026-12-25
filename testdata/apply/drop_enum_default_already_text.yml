@@ -1,0 +1,17 @@
+# An earlier apply changed the type without dropping the enum. The default
+# still names it.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      status text DEFAULT 'new'::text NOT NULL
+  );

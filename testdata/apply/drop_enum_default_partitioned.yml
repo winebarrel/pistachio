@@ -1,0 +1,24 @@
+# SET DEFAULT on the parent reaches the partition's copy of the default.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      status public.status DEFAULT 'new' NOT NULL
+  ) PARTITION BY RANGE (id);
+  CREATE TABLE public.items_1 PARTITION OF public.items FOR VALUES FROM (1) TO (10);
+desired: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      status text DEFAULT 'new' NOT NULL
+  ) PARTITION BY RANGE (id);
+  CREATE TABLE public.items_1 PARTITION OF public.items FOR VALUES FROM (1) TO (10);
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      status text DEFAULT 'new'::text NOT NULL
+  )
+  PARTITION BY RANGE (id);
+
+  -- public.items_1
+  CREATE TABLE public.items_1 PARTITION OF public.items FOR VALUES FROM (1) TO (10);

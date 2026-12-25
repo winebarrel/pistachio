@@ -1,0 +1,15 @@
+# The type and its enum need quotes.
+init: |
+  CREATE TYPE public."Item Status" AS ENUM ('new', 'it''s done');
+  CREATE TABLE public.items (
+      "Status" public."Item Status" DEFAULT 'it''s done' NOT NULL
+  );
+desired: |
+  CREATE TABLE public.items (
+      "Status" character varying(20) DEFAULT 'it''s done' NOT NULL
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      "Status" character varying(20) DEFAULT 'it''s done'::character varying NOT NULL
+  );

@@ -1,0 +1,19 @@
+# A file writes the default without a cast, so the column's type says that the
+# database's default names the enum.
+current: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL,
+      tags public.status[] DEFAULT '{}'
+  );
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL,
+      tags text[] DEFAULT '{}'
+  );
+diff: |
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;
+  ALTER TABLE public.items ALTER COLUMN status SET DEFAULT 'new';
+  ALTER TABLE public.items ALTER COLUMN tags SET DATA TYPE text[];
+  ALTER TABLE public.items ALTER COLUMN tags SET DEFAULT '{}';
+  DROP TYPE public.status;

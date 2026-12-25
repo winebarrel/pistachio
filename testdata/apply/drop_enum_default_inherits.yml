@@ -1,0 +1,29 @@
+# SET DEFAULT on the parent reaches the child's copy of the default.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+  CREATE TABLE public.items_old (
+      note text
+  )
+  INHERITS (public.items);
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+  CREATE TABLE public.items_old (
+      note text
+  )
+  INHERITS (public.items);
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      status text DEFAULT 'new'::text NOT NULL
+  );
+
+  -- public.items_old
+  CREATE TABLE public.items_old (
+      note text
+  )
+  INHERITS (public.items);

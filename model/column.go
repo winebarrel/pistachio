@@ -72,6 +72,10 @@ type Column struct {
 	// -- pista:retype-using. Only the desired side sets it, and it only shapes
 	// the SET DATA TYPE statement.
 	RetypeUsing *string `json:"-"`
+	// ResetDefault makes the diff set the desired default even when it equals
+	// the current one. It is set on the current side when the default names an
+	// enum the plan drops.
+	ResetDefault bool `json:"-"`
 	// NotNullViaCheck is set by -- pista:not-null-via-check and
 	// --not-null-via-check. Only the desired side sets it, and it only shapes
 	// the statements that add NOT NULL to an existing column.

@@ -1,0 +1,14 @@
+current: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL,
+      old public.status
+  );
+desired: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL,
+      old public.status
+  );
+diff: |
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;

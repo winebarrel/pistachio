@@ -2,6 +2,7 @@ package pistachio
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -251,4 +252,34 @@ COMMENT ON FUNCTION "App".f("App".mood) IS 'f';
 	require.NoError(t, err)
 
 	assert.Empty(t, got.SQL)
+}
+
+// The catalog qualifies the enum in a default unless the enum's schema is on
+// the search_path. Both spellings have to be found for the enum to be dropped.
+func TestApply_DropEnumDefaultOtherSchema(t *testing.T) {
+	for _, searchPath := range []string{"public", "", "myschema"} {
+		t.Run("search_path="+searchPath, func(t *testing.T) {
+			ctx := context.Background()
+			connString := setupSchemaDB(t, ctx, "myschema", `
+CREATE TYPE myschema."Mood" AS ENUM ('ok', 'ng');
+CREATE TABLE myschema.users (m myschema."Mood" DEFAULT 'ok' NOT NULL);
+`)
+			file := filepath.Join(t.TempDir(), "desired.sql")
+			require.NoError(t, os.WriteFile(file, []byte(`CREATE TABLE myschema.users (m text DEFAULT 'ok' NOT NULL);`), 0o644))
+
+			client := NewClient(&Options{
+				ConnString: connString,
+				Schemas:    []string{"myschema"},
+				SearchPath: &searchPath,
+			})
+			dropPolicy := DropPolicy{AllowDrop: []string{"enum"}}
+
+			_, err := client.Apply(ctx, &ApplyOptions{Files: []string{file}, DropPolicy: dropPolicy}, io.Discard)
+			require.NoError(t, err)
+
+			plan, err := client.Plan(ctx, &PlanOptions{Files: []string{file}, DropPolicy: dropPolicy})
+			require.NoError(t, err)
+			assert.Empty(t, plan.SQL)
+		})
+	}
 }

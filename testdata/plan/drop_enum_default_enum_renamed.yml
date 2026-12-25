@@ -1,0 +1,15 @@
+# A renamed enum is not dropped.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;
+desired: |
+  -- pista:renamed-from public.status
+  CREATE TYPE public.state AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+plan: |
+  ALTER TYPE public.status RENAME TO state;

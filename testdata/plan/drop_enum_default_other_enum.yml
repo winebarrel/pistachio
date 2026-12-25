@@ -1,0 +1,16 @@
+# Dropping one enum leaves alone a default that names another.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TYPE public.unused AS ENUM ('new');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL,
+      note text DEFAULT 'new'::public.status
+  );
+desired: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL,
+      note text DEFAULT 'new'
+  );
+plan: |
+  DROP TYPE public.unused;

@@ -948,7 +948,7 @@ func alterColumnSQL(fqtn string, current, desired *model.Column) []string {
 		if current.SerialSequence != nil && desired.Default == nil || defaultDropped {
 			currentDefault = nil
 		}
-		if !equalDefault(currentDefault, desired.Default) {
+		if current.ResetDefault && desired.Default != nil || !equalDefault(currentDefault, desired.Default) {
 			if desired.Default != nil {
 				stmts = append(stmts, "ALTER TABLE "+fqtn+" ALTER COLUMN "+colIdent+" SET DEFAULT "+*desired.Default+";")
 			} else {

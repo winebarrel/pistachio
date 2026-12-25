@@ -1,0 +1,15 @@
+evaluate_literals: true
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      status text DEFAULT 'new'::text NOT NULL
+  );

@@ -21,7 +21,8 @@ type objectRename struct {
 // without this the diff retypes every column of the renamed type.
 //
 // The catalog writes a name without its schema only when the schema is on the
-// search_path, so a bare name counts only then.
+// search_path, so a bare name counts only then. pista diff reads
+// files instead, and passes the schemas such a name can be in there.
 type referenceRenames struct {
 	types, sequences []objectRename
 	searchPath       []string
