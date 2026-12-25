@@ -1,0 +1,46 @@
+# The foreign key and the view are created after DROP TYPE, so a failed drop
+# would leave them out.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      status public.status DEFAULT 'new' NOT NULL,
+      CONSTRAINT items_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.notes (
+      item_id integer
+  );
+desired: |
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      status text DEFAULT 'new' NOT NULL,
+      CONSTRAINT items_pkey PRIMARY KEY (id),
+      CONSTRAINT items_status_check CHECK (status IN ('new', 'done'))
+  );
+  CREATE TABLE public.notes (
+      item_id integer,
+      CONSTRAINT notes_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items (id)
+  );
+  CREATE VIEW public.open_items AS SELECT id, status FROM public.items WHERE status = 'new';
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      id integer NOT NULL,
+      status text DEFAULT 'new'::text NOT NULL,
+      CONSTRAINT items_pkey PRIMARY KEY (id),
+      CONSTRAINT items_status_check CHECK (status = ANY (ARRAY['new'::text, 'done'::text]))
+  );
+
+  -- public.notes
+  CREATE TABLE public.notes (
+      item_id integer
+  );
+
+  ALTER TABLE ONLY public.notes ADD CONSTRAINT notes_item_id_fkey FOREIGN KEY (item_id) REFERENCES items(id);
+
+  -- public.open_items
+  CREATE OR REPLACE VIEW public.open_items AS
+  SELECT id,
+      status
+     FROM items
+    WHERE status = 'new'::text;

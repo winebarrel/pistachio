@@ -1,0 +1,21 @@
+# The default is dropped before the type change and set once after it.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL,
+      removed public.status DEFAULT 'new'
+  );
+desired: |
+  CREATE TABLE public.items (
+      -- pista:retype-using status::text
+      status text DEFAULT 'new' NOT NULL,
+      -- pista:retype-using removed::text
+      removed text
+  );
+plan: |
+  ALTER TABLE public.items ALTER COLUMN status DROP DEFAULT;
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text USING status::text;
+  ALTER TABLE public.items ALTER COLUMN status SET DEFAULT 'new';
+  ALTER TABLE public.items ALTER COLUMN removed DROP DEFAULT;
+  ALTER TABLE public.items ALTER COLUMN removed SET DATA TYPE text USING removed::text;
+  DROP TYPE public.status;

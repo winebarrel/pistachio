@@ -1,0 +1,31 @@
+# Each column gets at most one statement for its default.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      same public.status DEFAULT 'new',
+      changed public.status DEFAULT 'new',
+      removed public.status DEFAULT 'new',
+      added public.status,
+      without public.status,
+      other text DEFAULT 'new'
+  );
+desired: |
+  CREATE TABLE public.items (
+      same text DEFAULT 'new',
+      changed text DEFAULT 'done',
+      removed text,
+      added text DEFAULT 'new',
+      without text,
+      other text DEFAULT 'new'
+  );
+plan: |
+  ALTER TABLE public.items ALTER COLUMN same SET DATA TYPE text;
+  ALTER TABLE public.items ALTER COLUMN same SET DEFAULT 'new';
+  ALTER TABLE public.items ALTER COLUMN changed SET DATA TYPE text;
+  ALTER TABLE public.items ALTER COLUMN changed SET DEFAULT 'done';
+  ALTER TABLE public.items ALTER COLUMN removed SET DATA TYPE text;
+  ALTER TABLE public.items ALTER COLUMN removed DROP DEFAULT;
+  ALTER TABLE public.items ALTER COLUMN added SET DATA TYPE text;
+  ALTER TABLE public.items ALTER COLUMN added SET DEFAULT 'new';
+  ALTER TABLE public.items ALTER COLUMN without SET DATA TYPE text;
+  DROP TYPE public.status;

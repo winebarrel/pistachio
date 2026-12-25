@@ -1,0 +1,16 @@
+# The default of a column typed as a domain over the enum names the enum too.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE DOMAIN public.state AS public.status;
+  CREATE TABLE public.items (
+      status public.state DEFAULT 'new' NOT NULL
+  );
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      status text DEFAULT 'new'::text NOT NULL
+  );

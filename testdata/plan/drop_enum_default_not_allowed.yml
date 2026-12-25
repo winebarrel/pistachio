@@ -1,0 +1,16 @@
+# The enum stays, so its default needs no statement yet.
+drop_policy:
+  allow_drop: []
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+plan: |
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;
+disallowed_drops: |
+  -- skipped: DROP TYPE public.status;

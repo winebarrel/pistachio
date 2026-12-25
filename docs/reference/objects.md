@@ -454,6 +454,8 @@ pista: error: cannot remove enum value 'inactive' from public.status: PostgreSQL
 
 pistachio applies a rename of the type to the columns, composite attributes and domains that use it.
 
+Changing the type of a column leaves a cast to the old type in its default. When the plan drops an enum that a default still names, it sets the default again before `DROP TYPE`.
+
 ## Domains
 
 ### What is read

@@ -1,0 +1,15 @@
+drop_policy:
+  allow_drop: []
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+plan: ""
+disallowed_drops: |
+  -- skipped: DROP TYPE public.status;

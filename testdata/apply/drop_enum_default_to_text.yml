@@ -1,0 +1,17 @@
+# The default is set again, so that it no longer names the enum and DROP TYPE
+# runs.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+  INSERT INTO public.items VALUES ('done');
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new' NOT NULL
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      status text DEFAULT 'new'::text NOT NULL
+  );

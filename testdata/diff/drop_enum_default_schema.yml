@@ -1,0 +1,15 @@
+# The enum is in another schema.
+schemas: [public, app]
+current: |
+  CREATE TYPE app.status AS ENUM ('new');
+  CREATE TABLE public.items (
+      status app.status DEFAULT 'new'
+  );
+desired: |
+  CREATE TABLE public.items (
+      status text DEFAULT 'new'
+  );
+diff: |
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;
+  ALTER TABLE public.items ALTER COLUMN status SET DEFAULT 'new';
+  DROP TYPE app.status;

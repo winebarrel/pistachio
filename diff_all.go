@@ -450,6 +450,10 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 		diffCompositeTypes = refs.applyCompositeTypes(filteredCompositeTypes)
 	}
 
+	if options.IsDropAllowed("enum") {
+		diffTables = newDroppedEnums(filteredEnums, desiredEnums, refs).markDefaults(diffTables)
+	}
+
 	if options.printLiterals != nil {
 		diffTables, diffDomains = evaluateLiterals(options.printLiterals, diffTables, desiredTables, diffDomains, desiredDomains)
 	}

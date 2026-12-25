@@ -1,0 +1,15 @@
+# The directive is still in the file after the type change.
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      status public.status DEFAULT 'new' NOT NULL
+  );
+  ALTER TABLE public.items ALTER COLUMN status SET DATA TYPE text;
+desired: |
+  CREATE TABLE public.items (
+      -- pista:retype-using status::text
+      status text DEFAULT 'new' NOT NULL
+  );
+plan: |
+  ALTER TABLE public.items ALTER COLUMN status SET DEFAULT 'new';
+  DROP TYPE public.status;

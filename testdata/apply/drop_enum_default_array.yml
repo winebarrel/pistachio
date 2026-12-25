@@ -1,0 +1,17 @@
+init: |
+  CREATE TYPE public.status AS ENUM ('new', 'done');
+  CREATE TABLE public.items (
+      a public.status[] DEFAULT '{}' NOT NULL,
+      b public.status[] DEFAULT ARRAY['new', 'done']::public.status[]
+  );
+desired: |
+  CREATE TABLE public.items (
+      a text[] DEFAULT '{}' NOT NULL,
+      b text[] DEFAULT ARRAY['new', 'done']
+  );
+applied: |
+  -- public.items
+  CREATE TABLE public.items (
+      a text[] DEFAULT '{}'::text[] NOT NULL,
+      b text[] DEFAULT ARRAY['new'::text, 'done'::text]
+  );
