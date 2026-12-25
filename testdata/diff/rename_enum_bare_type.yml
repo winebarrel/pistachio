@@ -1,0 +1,16 @@
+# A name without a schema is in the first target schema, so the rename reaches
+# the column and it needs no type change.
+schemas: [app]
+current: |
+  CREATE TYPE status AS ENUM ('new');
+  CREATE TABLE items (
+      status status DEFAULT 'new'
+  );
+desired: |
+  -- pista:renamed-from status
+  CREATE TYPE state AS ENUM ('new');
+  CREATE TABLE items (
+      status state DEFAULT 'new'
+  );
+diff: |
+  ALTER TYPE app.status RENAME TO state;

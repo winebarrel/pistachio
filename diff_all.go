@@ -30,6 +30,9 @@ type diffAllOptions struct {
 	BulkAlter                bool
 	NotNullViaCheck          bool
 	NotNullViaNotValid       bool
+	// SearchPath lists the schemas a type or sequence name without a schema on
+	// the current side is looked up in.
+	SearchPath []string
 	// ServerVersion is the major version of the server the current side was
 	// read from. Diff reads no server and leaves it 0, which checks nothing.
 	ServerVersion    int
@@ -214,6 +217,7 @@ func (client *Client) diffAll(ctx context.Context, conn *pgx.Conn, options *diff
 		}
 	}
 
+	options.SearchPath = splitSearchPath(client.searchPath())
 	result, err := client.diffObjects(current, options)
 	if err != nil {
 		return nil, err
@@ -442,7 +446,7 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 			}),
 		),
 		sequences:  collectRenames(filteredSequences, desiredSequences, func(s *model.Sequence) (string, string, *string) { return s.Schema, s.Name, s.RenameFrom }),
-		searchPath: splitSearchPath(client.searchPath()),
+		searchPath: options.SearchPath,
 	}
 	if len(refs.types) > 0 || len(refs.sequences) > 0 {
 		diffTables = refs.applyTables(filteredTables)

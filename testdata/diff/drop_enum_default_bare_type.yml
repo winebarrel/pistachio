@@ -1,0 +1,19 @@
+# A name without a schema is in the first target schema, not in public.
+schemas: [app]
+current: |
+  CREATE TYPE status AS ENUM ('new');
+  CREATE TABLE items (
+      status status DEFAULT 'new',
+      tags status[] DEFAULT '{}'
+  );
+desired: |
+  CREATE TABLE items (
+      status text DEFAULT 'new',
+      tags text[] DEFAULT '{}'
+  );
+diff: |
+  ALTER TABLE app.items ALTER COLUMN status SET DATA TYPE text;
+  ALTER TABLE app.items ALTER COLUMN status SET DEFAULT 'new';
+  ALTER TABLE app.items ALTER COLUMN tags SET DATA TYPE text[];
+  ALTER TABLE app.items ALTER COLUMN tags SET DEFAULT '{}';
+  DROP TYPE app.status;
