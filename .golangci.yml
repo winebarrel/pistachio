@@ -7,15 +7,20 @@ linters:
     - fatcontext
     - makezero
     - modernize
+    - nakedret
     - nilerr
     - nilnesserr
     - perfsprint
+    - predeclared
     - reassign
     - testifylint
     - unconvert
     - usestdlibvars
     - wastedassign
   settings:
+    nakedret:
+      # Refuse a naked return whatever the length of the function.
+      max-func-lines: 0
     perfsprint:
       # Only error-format is on: fmt.Errorf with a constant message becomes
       # errors.New.
