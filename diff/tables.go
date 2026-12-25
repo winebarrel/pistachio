@@ -495,7 +495,7 @@ func newTableExtras(t *model.Table, copies map[string]bool) (stmts, idxStmts, fk
 	stmts = append(stmts, t.RelationCommentSQL()...)
 	stmts = append(stmts, t.ConstraintCommentSQL()...)
 	stmts = append(stmts, t.TrigCommentSQL()...)
-	return
+	return stmts, idxStmts, fkStmts, hasConcurrently, nil
 }
 
 type tableDiffResult struct {
