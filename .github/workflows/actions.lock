@@ -36,6 +36,8 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/goreleaser-cross.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/release-pr.yml':
         - 'actions/create-github-app-token@v3.4.0'
     '.github/workflows/release-tag.yml':
