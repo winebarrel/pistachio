@@ -228,17 +228,9 @@ func acquireExclusiveIfAsked(ctx context.Context, conn *pgx.Conn, options *ExecO
 	return acquireExclusive(ctx, conn, options.ExclusiveWait, waitWriter)
 }
 
-// applyStmts runs the statements and writes them to w, filling in the Applied
-// and Duration of result. Apply hands it the diff it just computed and
-// apply-from the plan file it read, so the two run a change the same way.
-func (client *Client) applyStmts(
-	ctx context.Context,
-	conn *pgx.Conn,
-	input *applyInput,
-	options *ExecOptions,
-	w io.Writer,
-	result *ApplyResult,
-) error {
+// checkExecOptions refuses the options the statements in input cannot run
+// under.
+func (client *Client) checkExecOptions(input *applyInput, options *ExecOptions) error {
 	// --with-tx is an explicit all-or-nothing request, so CONCURRENTLY index
 	// DDL (which PostgreSQL cannot run inside a transaction) stays an error.
 	// --try-tx asks for a transaction only when one is possible, so the same
@@ -256,7 +248,6 @@ func (client *Client) applyStmts(
 	if options.WithTx && input.HasNotNullViaNotValid {
 		return errors.New("--with-tx cannot be used with NOT NULL added through a NOT VALID constraint")
 	}
-	withTx := options.WithTx || (options.TryTx && !input.HasConcurrentlyIndex && !input.HasNotNullViaCheck && !input.HasNotNullViaNotValid)
 
 	// A unique constraint takes over its index only once the index is valid,
 	// so it cannot follow a build nobody waits for.
@@ -265,6 +256,25 @@ func (client *Client) applyStmts(
 			return fmt.Errorf("--dsql-no-wait-job cannot be used when a unique constraint takes over index %s, which this plan builds", name)
 		}
 	}
+
+	return nil
+}
+
+// applyStmts runs the statements and writes them to w, filling in the Applied
+// and Duration of result. Apply hands it the diff it just computed and
+// apply-from the plan file it read, so the two run a change the same way.
+func (client *Client) applyStmts(
+	ctx context.Context,
+	conn *pgx.Conn,
+	input *applyInput,
+	options *ExecOptions,
+	w io.Writer,
+	result *ApplyResult,
+) error {
+	if err := client.checkExecOptions(input, options); err != nil {
+		return err
+	}
+	withTx := options.WithTx || (options.TryTx && !input.HasConcurrentlyIndex && !input.HasNotNullViaCheck && !input.HasNotNullViaNotValid)
 
 	if len(input.Stmts) == 0 && len(input.ExecuteStmts) == 0 {
 		return nil
