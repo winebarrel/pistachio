@@ -16,7 +16,7 @@ env:
   # updates the tag and the digest together. The image is pulled from Docker
   # Hub, not ghcr.io, because only Docker Hub gives Renovate the push time
   # that minimumReleaseAge needs.
-  GOLANG_CROSS_VERSION: v1.27.3-v2.18.3@sha256:1820cee53c4c06cfb43c2203caca73f9497042f5b6061c8916a251228a321975
+  GOLANG_CROSS_VERSION: v1.27.3-7-v2.20.6@sha256:91549420904aa33c337c1a7f80158fae9fb37e810ec6bb77abf0a65e87ff51a4
 
 jobs:
   # A release tag must be signed by a key in RELEASE_GPG_PUBLIC_KEYS. The keys
