@@ -1,11 +1,12 @@
 # The goreleaser-cross image builds the released binaries. When a pull request
 # changes it, check what the new image holds, then build every release artifact
 # with it. Nothing is published, and the workflow has no secret.
+#
+# The goreleaser-cross job is the one to require. Do not limit the workflow with
+# paths: a required check that never starts blocks every other pull request.
 name: goreleaser-cross
 on:
   pull_request:
-    paths:
-      - .github/workflows/release.yml
 
 permissions:
   contents: read
@@ -96,3 +97,18 @@ jobs:
         run: |
           dist/linux-amd64_linux_amd64_v1/pista --version
           dist/linux-amd64-musl_linux_amd64_v1/pista --version
+
+  # A job is skipped when one it needs fails, and a skipped job satisfies a
+  # required check. This one always runs, and fails unless every job succeeded
+  # or had nothing to do.
+  goreleaser-cross:
+    needs:
+      - versions
+      - check
+      - snapshot
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job succeeded or had nothing to do
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
