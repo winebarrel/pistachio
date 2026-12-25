@@ -2,8 +2,9 @@
 # changes it, check what the new image holds, then build every release artifact
 # with it. Nothing is published, and the workflow has no secret.
 #
-# The goreleaser-cross job is the one to require. Do not limit the workflow with
-# paths: a required check that never starts blocks every other pull request.
+# The job is meant to be a required check. Do not limit the workflow with paths:
+# a required check that never starts blocks the pull request. The steps are
+# skipped when the image is the same.
 name: goreleaser-cross
 on:
   pull_request:
@@ -20,17 +21,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  versions:
+  goreleaser-cross:
     runs-on: ubuntu-latest
-    outputs:
-      old: ${{ steps.versions.outputs.old }}
-      new: ${{ steps.versions.outputs.new }}
     steps:
       # HEAD is the merge commit, whose first parent is the base branch.
+      # GoReleaser needs the tags.
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 2
-      - id: versions
+          fetch-depth: 0
+      - name: Find the image versions
+        id: image
         run: |
           version() {
             git show "$1:.github/workflows/release.yml" | sed -n 's/^  GOLANG_CROSS_VERSION: //p'
@@ -41,32 +41,16 @@ jobs:
           [ -n "$new" ]
           echo "old=$old" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
-
-  check:
-    needs: versions
-    if: needs.versions.outputs.old != needs.versions.outputs.new
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - run: scripts/check-goreleaser-cross.sh "$OLD" "$NEW"
+      - name: Check the image
+        if: steps.image.outputs.old != steps.image.outputs.new
+        run: scripts/check-goreleaser-cross.sh "$OLD" "$NEW"
         env:
-          OLD: ${{ needs.versions.outputs.old }}
-          NEW: ${{ needs.versions.outputs.new }}
-
-  # Runs once the image has passed the check.
-  snapshot:
-    needs:
-      - versions
-      - check
-    runs-on: ubuntu-latest
-    steps:
-      # GoReleaser needs the tags.
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
+          OLD: ${{ steps.image.outputs.old }}
+          NEW: ${{ steps.image.outputs.new }}
       # The version is read from the release workflow, so that it is pinned in
       # one place.
       - name: Download Zig
+        if: steps.image.outputs.old != steps.image.outputs.new
         run: |
           pin() {
             sed -n "s/^ *$1: //p" .github/workflows/release.yml
@@ -80,6 +64,7 @@ jobs:
           tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
       # As the release workflow runs it, with --snapshot in place of the token.
       - name: Run GoReleaser
+        if: steps.image.outputs.old != steps.image.outputs.new
         run: |
           docker run -q \
             --rm \
@@ -92,23 +77,9 @@ jobs:
             "docker.io/goreleaser/goreleaser-cross:${NEW}" \
             release --snapshot --clean --release-notes-tmpl .github/release-notes.md.tmpl
         env:
-          NEW: ${{ needs.versions.outputs.new }}
+          NEW: ${{ steps.image.outputs.new }}
       - name: Run the Linux binaries
+        if: steps.image.outputs.old != steps.image.outputs.new
         run: |
           dist/linux-amd64_linux_amd64_v1/pista --version
           dist/linux-amd64-musl_linux_amd64_v1/pista --version
-
-  # A job is skipped when one it needs fails, and a skipped job satisfies a
-  # required check. This one always runs, and fails unless every job succeeded
-  # or had nothing to do.
-  goreleaser-cross:
-    needs:
-      - versions
-      - check
-      - snapshot
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Fail unless every job succeeded or had nothing to do
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
