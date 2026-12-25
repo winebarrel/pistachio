@@ -337,46 +337,65 @@ func detectColumnRenames(fqtn string, current, desired *orderedmap.Map[string, *
 	return stmts, adjusted, nil
 }
 
+// detectTableObjectRenames finds desired objects of one table with RenameFrom
+// that match a current one. It returns the current map with the renamed objects
+// moved to their new names, and a renamedFrom[newName] = oldName map. what and
+// where name the kind of object and its table in an error. renameFrom reports
+// an object's RenameFrom; rename returns a copy of old named name.
+func detectTableObjectRenames[V any](
+	current, desired *orderedmap.Map[string, V],
+	what, where string,
+	renameFrom func(V) *string,
+	rename func(old V, name string) V,
+) (*orderedmap.Map[string, V], map[string]string, error) {
+	adjusted := current.Clone()
+	renamedFrom := map[string]string{}
+
+	for newName, desiredObj := range desired.All() {
+		from := renameFrom(desiredObj)
+		if from == nil {
+			continue
+		}
+		oldName := *from
+
+		if oldName == newName {
+			continue
+		}
+
+		oldObj, ok := adjusted.GetOk(oldName)
+		if !ok {
+			if adjusted.Has(newName) {
+				continue
+			}
+			return nil, nil, fmt.Errorf("rename source %s %s not found %s", what, model.Ident(oldName), where)
+		}
+
+		if adjusted.Has(newName) {
+			return nil, nil, fmt.Errorf("cannot rename %s %s to %s %s: destination already exists", what, model.Ident(oldName), model.Ident(newName), where)
+		}
+
+		renamedFrom[newName] = oldName
+
+		adjusted.Delete(oldName)
+		adjusted.Set(newName, rename(oldObj, newName))
+	}
+
+	return adjusted, renamedFrom, nil
+}
+
 // detectConstraintRenames finds desired constraints with RenameFrom that match a
 // current constraint. Returns (adjustedCurrent, renamedFrom map[newName]oldName,
 // error). The caller renders the ALTER TABLE ... RENAME CONSTRAINT statements,
 // so it can leave out the ones whose constraint is being recreated and keep the
 // rest in the desired schema's order.
 func detectConstraintRenames(fqtn string, current, desired *orderedmap.Map[string, *model.Constraint]) (*orderedmap.Map[string, *model.Constraint], map[string]string, error) {
-	adjusted := current.Clone()
-	renamedFrom := map[string]string{}
-
-	for newName, desiredCon := range desired.All() {
-		if desiredCon.RenameFrom == nil {
-			continue
-		}
-		oldName := *desiredCon.RenameFrom
-
-		if oldName == newName {
-			continue
-		}
-
-		oldCon, ok := adjusted.GetOk(oldName)
-		if !ok {
-			if adjusted.Has(newName) {
-				continue
-			}
-			return nil, nil, fmt.Errorf("rename source constraint %s not found in %s", model.Ident(oldName), fqtn)
-		}
-
-		if adjusted.Has(newName) {
-			return nil, nil, fmt.Errorf("cannot rename constraint %s to %s in %s: destination already exists", model.Ident(oldName), model.Ident(newName), fqtn)
-		}
-
-		renamedFrom[newName] = oldName
-
-		adjusted.Delete(oldName)
-		renamed := *oldCon
-		renamed.Name = newName
-		adjusted.Set(newName, &renamed)
-	}
-
-	return adjusted, renamedFrom, nil
+	return detectTableObjectRenames(current, desired, "constraint", "in "+fqtn,
+		func(c *model.Constraint) *string { return c.RenameFrom },
+		func(old *model.Constraint, name string) *model.Constraint {
+			renamed := *old
+			renamed.Name = name
+			return &renamed
+		})
 }
 
 // detectIndexRenames finds desired indexes with RenameFrom that match a current index.
@@ -446,40 +465,13 @@ func updateIndexName(def string, newName string) (string, error) {
 // error). The caller renders the ALTER TABLE ... RENAME CONSTRAINT statements,
 // the same way detectConstraintRenames leaves it to diffConstraints.
 func detectForeignKeyRenames(fqtn string, current, desired *orderedmap.Map[string, *model.ForeignKey]) (*orderedmap.Map[string, *model.ForeignKey], map[string]string, error) {
-	adjusted := current.Clone()
-	renamedFrom := map[string]string{}
-
-	for newName, desiredFK := range desired.All() {
-		if desiredFK.RenameFrom == nil {
-			continue
-		}
-		oldName := *desiredFK.RenameFrom
-
-		if oldName == newName {
-			continue
-		}
-
-		oldFK, ok := adjusted.GetOk(oldName)
-		if !ok {
-			if adjusted.Has(newName) {
-				continue
-			}
-			return nil, nil, fmt.Errorf("rename source foreign key %s not found in %s", model.Ident(oldName), fqtn)
-		}
-
-		if adjusted.Has(newName) {
-			return nil, nil, fmt.Errorf("cannot rename foreign key %s to %s in %s: destination already exists", model.Ident(oldName), model.Ident(newName), fqtn)
-		}
-
-		renamedFrom[newName] = oldName
-
-		adjusted.Delete(oldName)
-		renamed := *oldFK
-		renamed.Name = newName
-		adjusted.Set(newName, &renamed)
-	}
-
-	return adjusted, renamedFrom, nil
+	return detectTableObjectRenames(current, desired, "foreign key", "in "+fqtn,
+		func(fk *model.ForeignKey) *string { return fk.RenameFrom },
+		func(old *model.ForeignKey, name string) *model.ForeignKey {
+			renamed := *old
+			renamed.Name = name
+			return &renamed
+		})
 }
 
 // detectPolicyRenames finds desired policies with RenameFrom that match a
@@ -488,40 +480,13 @@ func detectForeignKeyRenames(fqtn string, current, desired *orderedmap.Map[strin
 // ALTER POLICY ... RENAME statements, so it can both suppress the ones whose
 // policy needs DROP+CREATE and keep the rest in the desired schema's order.
 func detectPolicyRenames(fqtn string, current, desired *orderedmap.Map[string, *model.Policy]) (*orderedmap.Map[string, *model.Policy], map[string]string, error) {
-	adjusted := current.Clone()
-	renamedFrom := map[string]string{}
-
-	for newName, desiredPol := range desired.All() {
-		if desiredPol.RenameFrom == nil {
-			continue
-		}
-		oldName := *desiredPol.RenameFrom
-
-		if oldName == newName {
-			continue
-		}
-
-		oldPol, ok := adjusted.GetOk(oldName)
-		if !ok {
-			if adjusted.Has(newName) {
-				continue
-			}
-			return nil, nil, fmt.Errorf("rename source policy %s not found on %s", model.Ident(oldName), fqtn)
-		}
-
-		if adjusted.Has(newName) {
-			return nil, nil, fmt.Errorf("cannot rename policy %s to %s on %s: destination already exists", model.Ident(oldName), model.Ident(newName), fqtn)
-		}
-
-		renamedFrom[newName] = oldName
-
-		adjusted.Delete(oldName)
-		renamed := *oldPol
-		renamed.Name = newName
-		adjusted.Set(newName, &renamed)
-	}
-
-	return adjusted, renamedFrom, nil
+	return detectTableObjectRenames(current, desired, "policy", "on "+fqtn,
+		func(p *model.Policy) *string { return p.RenameFrom },
+		func(old *model.Policy, name string) *model.Policy {
+			renamed := *old
+			renamed.Name = name
+			return &renamed
+		})
 }
 
 // collectColumnRenames returns a map of old column name -> new column name
