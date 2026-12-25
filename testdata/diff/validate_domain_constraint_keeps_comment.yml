@@ -1,0 +1,11 @@
+# VALIDATE CONSTRAINT keeps the domain constraint, and its comment with it.
+current: |
+  CREATE DOMAIN public.positive AS integer;
+  ALTER DOMAIN public.positive ADD CONSTRAINT positive_check CHECK (VALUE > 0) NOT VALID;
+  COMMENT ON CONSTRAINT positive_check ON DOMAIN public.positive IS 'above zero';
+desired: |
+  CREATE DOMAIN public.positive AS integer
+      CONSTRAINT positive_check CHECK (VALUE > 0);
+  COMMENT ON CONSTRAINT positive_check ON DOMAIN public.positive IS 'above zero';
+diff: |
+  ALTER DOMAIN public.positive VALIDATE CONSTRAINT positive_check;

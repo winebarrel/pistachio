@@ -1,0 +1,23 @@
+current: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.posts (
+      author_id integer,
+      editor_id integer
+  );
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_author_fk FOREIGN KEY (author_id) REFERENCES public.users(id);
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_editor_fk FOREIGN KEY (editor_id) REFERENCES public.users(id);
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.posts (
+      author_id integer,
+      editor_id integer
+  );
+  -- pista:renamed-from posts_author_fk
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_editor_fk FOREIGN KEY (editor_id) REFERENCES public.users(id);
+error: "cannot rename foreign key posts_author_fk to posts_editor_fk in public.posts: destination already exists"

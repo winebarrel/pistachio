@@ -1,0 +1,23 @@
+# VALIDATE CONSTRAINT keeps the foreign key, and its comment with it.
+current: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.posts (
+      user_id integer NOT NULL
+  );
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) NOT VALID;
+  COMMENT ON CONSTRAINT posts_user_id_fkey ON public.posts IS 'author';
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE TABLE public.posts (
+      user_id integer NOT NULL
+  );
+  ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+  COMMENT ON CONSTRAINT posts_user_id_fkey ON public.posts IS 'author';
+diff: |
+  ALTER TABLE public.posts VALIDATE CONSTRAINT posts_user_id_fkey;

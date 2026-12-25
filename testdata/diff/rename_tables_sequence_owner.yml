@@ -1,0 +1,15 @@
+# Two tables are renamed and the second owns a sequence. The owner follows the
+# rename of its own table, so no OWNED BY is needed.
+current: |
+  CREATE TABLE public.accounts (id bigint NOT NULL);
+  CREATE TABLE public.orders (id bigint NOT NULL);
+  CREATE SEQUENCE public.order_ids OWNED BY public.orders.id;
+desired: |
+  -- pista:renamed-from public.accounts
+  CREATE TABLE public.customers (id bigint NOT NULL);
+  -- pista:renamed-from public.orders
+  CREATE TABLE public.purchases (id bigint NOT NULL);
+  CREATE SEQUENCE public.order_ids OWNED BY public.purchases.id;
+diff: |
+  ALTER TABLE public.accounts RENAME TO customers;
+  ALTER TABLE public.orders RENAME TO purchases;
