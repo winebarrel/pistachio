@@ -427,8 +427,8 @@ func insertCache(sql string, loc int) string {
 	end := loc + strings.Index(sql[loc:], word) + len(word)
 	rest := sql[end:]
 	if strings.HasPrefix(rest, " (") {
-		close := end + strings.Index(rest, ")")
-		return sql[:close] + " CACHE 1" + sql[close:]
+		closeParen := end + strings.Index(rest, ")")
+		return sql[:closeParen] + " CACHE 1" + sql[closeParen:]
 	}
 	return sql[:end] + " (CACHE 1)" + rest
 }
