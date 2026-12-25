@@ -9,7 +9,8 @@ permissions:
   packages: write
 
 env:
-  # The tag is <Go version>-<goreleaser version>. The image runs with the token
+  # The tag is <Go version>-<goreleaser version>, with a build number between
+  # the two when goreleaser alone was updated. The image runs with the token
   # that writes the release and the tap, so pin it by digest: a tag can be
   # moved, and the Go-only tag moves whenever goreleaser is released. Renovate
   # updates the tag and the digest together. The image is pulled from Docker
