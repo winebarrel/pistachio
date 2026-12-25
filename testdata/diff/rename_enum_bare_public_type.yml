@@ -1,0 +1,16 @@
+# pista dump writes a type in public without a schema, whatever the first
+# target schema is.
+schemas: [app, public]
+current: |
+  CREATE TYPE public.status AS ENUM ('new');
+  CREATE TABLE app.items (
+      status status DEFAULT 'new'::status
+  );
+desired: |
+  -- pista:renamed-from public.status
+  CREATE TYPE public.state AS ENUM ('new');
+  CREATE TABLE app.items (
+      status state DEFAULT 'new'::state
+  );
+diff: |
+  ALTER TYPE public.status RENAME TO state;

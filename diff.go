@@ -91,8 +91,9 @@ func (client *Client) Diff(options *DiffOptions) (*PlanResult, error) {
 		NotNullViaCheck:          options.NotNullViaCheck,
 		NotNullViaNotValid:       options.NotNullViaNotValid,
 		AssumeValidated:          options.AssumeValidated,
-		// The parser puts an object without a schema in the first one.
-		SearchPath: client.Schemas[:1],
+		// The parser puts an object without a schema in the first target
+		// schema, and a dump names a type in public without one.
+		SearchPath: []string{client.Schemas[0], DefaultSearchPath},
 	})
 	if err != nil {
 		return nil, err
