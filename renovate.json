@@ -30,13 +30,6 @@
         "postgres"
       ],
       "enabled": false
-    },
-    {
-      "description": "The goreleaser-cross image runs with the token that writes the release and the Homebrew tap, so a person reviews each update",
-      "matchDepNames": [
-        "goreleaser/goreleaser-cross"
-      ],
-      "automerge": false
     }
   ],
   "customManagers": [
