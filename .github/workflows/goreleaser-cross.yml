@@ -1,0 +1,98 @@
+# The goreleaser-cross image builds the released binaries. When a pull request
+# changes it, check what the new image holds, then build every release artifact
+# with it. Nothing is published, and the workflow has no secret.
+name: goreleaser-cross
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash -xeo pipefail {0}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      old: ${{ steps.versions.outputs.old }}
+      new: ${{ steps.versions.outputs.new }}
+    steps:
+      # HEAD is the merge commit, whose first parent is the base branch.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+      - id: versions
+        run: |
+          version() {
+            git show "$1:.github/workflows/release.yml" | sed -n 's/^  GOLANG_CROSS_VERSION: //p'
+          }
+          old=$(version HEAD^1)
+          new=$(version HEAD)
+          [ -n "$old" ]
+          [ -n "$new" ]
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: versions
+    if: needs.versions.outputs.old != needs.versions.outputs.new
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: scripts/check-goreleaser-cross.sh "$OLD" "$NEW"
+        env:
+          OLD: ${{ needs.versions.outputs.old }}
+          NEW: ${{ needs.versions.outputs.new }}
+
+  # Runs once the image has passed the check.
+  snapshot:
+    needs:
+      - versions
+      - check
+    runs-on: ubuntu-latest
+    steps:
+      # GoReleaser needs the tags.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      # The version is read from the release workflow, so that it is pinned in
+      # one place.
+      - name: Download Zig
+        run: |
+          pin() {
+            sed -n "s/^ *$1: //p" .github/workflows/release.yml
+          }
+          version=$(pin ZIG_VERSION)
+          sha256=$(pin ZIG_SHA256)
+          curl -fsSL -o "$RUNNER_TEMP/zig.tar.xz" \
+            "https://ziglang.org/download/$version/zig-x86_64-linux-$version.tar.xz"
+          echo "$sha256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
+      # As the release workflow runs it, with --snapshot in place of the token.
+      - name: Run GoReleaser
+        run: |
+          docker run -q \
+            --rm \
+            -e CGO_ENABLED=1 \
+            -v "$RUNNER_TEMP/zig:/opt/zig:ro" \
+            -e RELEASE_PR=0 \
+            -e RELEASE_PRS= \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            "docker.io/goreleaser/goreleaser-cross:${NEW}" \
+            release --snapshot --clean --release-notes-tmpl .github/release-notes.md.tmpl
+        env:
+          NEW: ${{ needs.versions.outputs.new }}
+      - name: Run the Linux binaries
+        run: |
+          dist/linux-amd64_linux_amd64_v1/pista --version
+          dist/linux-amd64-musl_linux_amd64_v1/pista --version
