@@ -180,13 +180,11 @@ func (r *DumpResult) enums() *orderedmap.Map[string, *model.Enum] {
 	if !r.OmitSchema {
 		return r.Enums
 	}
-	enums := orderedmap.New[string, *model.Enum]()
-	for e := range r.Enums.Values() {
+	return r.Enums.TransformMap(func(_ string, e *model.Enum) (string, *model.Enum) {
 		copied := *e
 		copied.Schema = ""
-		enums.Set(model.Ident(e.Name), &copied)
-	}
-	return enums
+		return model.Ident(e.Name), &copied
+	})
 }
 
 func (r *DumpResult) domains() *orderedmap.Map[string, *model.Domain] {
@@ -196,13 +194,11 @@ func (r *DumpResult) domains() *orderedmap.Map[string, *model.Domain] {
 	if !r.OmitSchema {
 		return r.Domains
 	}
-	domains := orderedmap.New[string, *model.Domain]()
-	for d := range r.Domains.Values() {
+	return r.Domains.TransformMap(func(_ string, d *model.Domain) (string, *model.Domain) {
 		copied := *d
 		copied.Schema = ""
-		domains.Set(model.Ident(d.Name), &copied)
-	}
-	return domains
+		return model.Ident(d.Name), &copied
+	})
 }
 
 func (r *DumpResult) compositeTypes() *orderedmap.Map[string, *model.CompositeType] {
@@ -212,13 +208,11 @@ func (r *DumpResult) compositeTypes() *orderedmap.Map[string, *model.CompositeTy
 	if !r.OmitSchema {
 		return r.CompositeTypes
 	}
-	compositeTypes := orderedmap.New[string, *model.CompositeType]()
-	for ct := range r.CompositeTypes.Values() {
+	return r.CompositeTypes.TransformMap(func(_ string, ct *model.CompositeType) (string, *model.CompositeType) {
 		copied := *ct
 		copied.Schema = ""
-		compositeTypes.Set(model.Ident(ct.Name), &copied)
-	}
-	return compositeTypes
+		return model.Ident(ct.Name), &copied
+	})
 }
 
 func (r *DumpResult) sequences() *orderedmap.Map[string, *model.Sequence] {
@@ -228,13 +222,11 @@ func (r *DumpResult) sequences() *orderedmap.Map[string, *model.Sequence] {
 	if !r.OmitSchema {
 		return r.Sequences
 	}
-	sequences := orderedmap.New[string, *model.Sequence]()
-	for s := range r.Sequences.Values() {
+	return r.Sequences.TransformMap(func(_ string, s *model.Sequence) (string, *model.Sequence) {
 		copied := *s
 		copied.Schema = ""
-		sequences.Set(model.Ident(s.Name), &copied)
-	}
-	return sequences
+		return model.Ident(s.Name), &copied
+	})
 }
 
 // routines returns the routines with the schema stripped when --omit-schema is
@@ -246,13 +238,11 @@ func (r *DumpResult) routines() *orderedmap.Map[string, *model.Routine] {
 	if !r.OmitSchema {
 		return r.Routines
 	}
-	routines := orderedmap.New[string, *model.Routine]()
-	for rt := range r.Routines.Values() {
+	return r.Routines.TransformMap(func(_ string, rt *model.Routine) (string, *model.Routine) {
 		copied := *rt
 		copied.Schema = ""
-		routines.Set(copied.FQRN(), &copied)
-	}
-	return routines
+		return copied.FQRN(), &copied
+	})
 }
 
 // Document returns what the dump holds in the shape `pista parse` writes, so
