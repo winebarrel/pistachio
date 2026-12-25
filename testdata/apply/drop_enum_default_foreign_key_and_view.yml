@@ -21,7 +21,7 @@ desired: |
       item_id integer,
       CONSTRAINT notes_item_id_fkey FOREIGN KEY (item_id) REFERENCES public.items (id)
   );
-  CREATE VIEW public.open_items AS SELECT id, status FROM public.items WHERE status = 'new';
+  CREATE VIEW public.item_count AS SELECT count(*) AS n FROM public.items;
 applied: |
   -- public.items
   CREATE TABLE public.items (
@@ -38,9 +38,7 @@ applied: |
 
   ALTER TABLE ONLY public.notes ADD CONSTRAINT notes_item_id_fkey FOREIGN KEY (item_id) REFERENCES items(id);
 
-  -- public.open_items
-  CREATE OR REPLACE VIEW public.open_items AS
-  SELECT id,
-      status
-     FROM items
-    WHERE status = 'new'::text;
+  -- public.item_count
+  CREATE OR REPLACE VIEW public.item_count AS
+  SELECT count(*) AS n
+     FROM items;

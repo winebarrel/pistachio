@@ -1,16 +1,16 @@
 init: |
   CREATE TYPE public.status AS ENUM ('new', 'done');
   CREATE TABLE public.items (
-      status public.status DEFAULT 'new' NOT NULL
+      status public.status DEFAULT 'new'
   );
 desired: |
   -- pista:renamed-from public.items
   CREATE TABLE public.tasks (
       -- pista:renamed-from status
-      state text DEFAULT 'new' NOT NULL
+      state text DEFAULT 'new'
   );
 applied: |
   -- public.tasks
   CREATE TABLE public.tasks (
-      state text DEFAULT 'new'::text NOT NULL
+      state text DEFAULT 'new'::text
   );
