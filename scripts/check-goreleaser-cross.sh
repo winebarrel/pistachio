@@ -14,8 +14,10 @@
 #     are unchanged
 #
 # The last fails on a change that can be legitimate, such as a new osxcross. A
-# person has to look at it. The Ubuntu packages installed with Go are not
-# checked. Only linux/amd64, the platform the release runs on, is checked.
+# person has to look at it. Nothing else in the layers after osxcross is
+# checked: the apt packages, cosign and docker-buildx, or a file there that
+# replaces one of a toolchain layer. Only linux/amd64, the platform the release
+# runs on, is checked.
 
 set -euo pipefail
 
