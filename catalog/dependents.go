@@ -50,6 +50,9 @@ const identifyDependent = `CROSS JOIN LATERAL (
 							pg_catalog.format('for %I.%I.%I', a.object_names[1], a.object_names[2], a.object_names[3])
 						WHEN a.type IN ('function', 'procedure', 'aggregate') THEN
 							pg_catalog.format('%I.%I(%s)', a.object_names[1], a.object_names[2], pg_catalog.array_to_string(a.object_args, ','))
+						-- The one element is already qualified and quoted.
+						WHEN a.type = 'type' THEN
+							a.object_names[1]
 						ELSE (
 							SELECT pg_catalog.string_agg(pg_catalog.quote_ident(p.name), '.' ORDER BY p.ord)
 							FROM pg_catalog.unnest(a.object_names) WITH ORDINALITY p (name, ord)

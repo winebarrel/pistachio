@@ -21,6 +21,7 @@ func TestIdentifyDependent(t *testing.T) {
 		CREATE FUNCTION public."Trg"() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NEW; END$$;
 		CREATE TYPE public."E e" AS ENUM ('a');
 		CREATE DOMAIN public."D d" AS integer CONSTRAINT "D check" CHECK (public."F f"(VALUE, 1) > 0);
+		CREATE DOMAIN public."D e" AS integer DEFAULT public."F f"(1, 2);
 		CREATE TABLE public."T t" (
 			id integer CONSTRAINT "T pkey" PRIMARY KEY,
 			"A a" integer DEFAULT public."F f"(1, 2),
@@ -73,7 +74,7 @@ func TestIdentifyDependent(t *testing.T) {
 
 	for _, typ := range []string{
 		"aggregate", "default value", "domain constraint", "function", "index", "policy",
-		"procedure", "rule", "table", "table constraint", "trigger", "view",
+		"procedure", "rule", "table", "table constraint", "trigger", "type", "view",
 	} {
 		assert.True(t, seen[typ], "no %s among the dependents", typ)
 	}
