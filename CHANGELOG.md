@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* Fix `plan` and `apply` failing on TiDB Cloud with `function pg_catalog.pg_identify_object(oid, oid, integer) does not exist` when the plan changes a column type or drops a view, a constraint, an index or a routine.
+
 ## [1.97.3] - 2026-12-27
 
 * Fix a sequence being lost when its `OWNED BY` moves to another column and the same plan drops the old one. `DROP COLUMN` dropped the sequence and its current value, and the `ALTER SEQUENCE ... OWNED BY` after it failed. The plan now detaches the sequence with `OWNED BY NONE` first.
