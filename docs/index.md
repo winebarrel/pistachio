@@ -19,6 +19,9 @@ files from an existing database.
 !!! note
     - Since 1.81.0, pistachio supports Amazon Aurora DSQL with `--engine dsql`.
       See [Aurora DSQL](guides/aurora-dsql.md).
+    - Since 1.98.0, pistachio works with TiDB Cloud with PostgreSQL
+      compatibility, within the limits of the server. It needs no option. See
+      [TiDB.md](https://github.com/winebarrel/pistachio/blob/main/TiDB.md).
     - Since 1.91.0, pistachio parses SQL with the PostgreSQL 18 grammar
       (pg_query_go v18). See [PG18.md](https://github.com/winebarrel/pistachio/blob/main/PG18.md).
 
