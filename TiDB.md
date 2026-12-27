@@ -51,3 +51,7 @@ The findings were verified on 2026-12-27 against TiDB Cloud Starter
   and whether it holds on TiDB Cloud has not been checked.
 - `plan --refuse-hazard` runs, since it does not read the sizes. It judges a
   statement by what PostgreSQL does, as `--explain` does.
+- `default_query_exec_mode=exec` in the connection string works, and saves a
+  round trip per catalog query. With a round trip of about 185 ms, `plan`
+  took 4.6s instead of 6.7s on a schema of one table. See [Connecting over a
+  slow network](https://winebarrel.github.io/pistachio/about/performance/#connecting-over-a-slow-network).
