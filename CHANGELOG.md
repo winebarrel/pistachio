@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.97.3] - 2026-12-27
 
 * Fix a sequence being lost when its `OWNED BY` moves to another column and the same plan drops the old one. `DROP COLUMN` dropped the sequence and its current value, and the `ALTER SEQUENCE ... OWNED BY` after it failed. The plan now detaches the sequence with `OWNED BY NONE` first.
 
@@ -1076,7 +1076,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.2...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.3...HEAD
+[1.97.3]: https://github.com/winebarrel/pistachio/compare/v1.97.2...v1.97.3
 [1.97.2]: https://github.com/winebarrel/pistachio/compare/v1.97.1...v1.97.2
 [1.97.1]: https://github.com/winebarrel/pistachio/compare/v1.97.0...v1.97.1
 [1.97.0]: https://github.com/winebarrel/pistachio/compare/v1.96.0...v1.97.0
