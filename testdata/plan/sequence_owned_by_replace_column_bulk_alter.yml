@@ -1,0 +1,22 @@
+# The detach stays ahead of the ALTER TABLE that --bulk-alter combines.
+bulk_alter: true
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.number;
+desired: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      serial_no bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.serial_no;
+plan: |
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY NONE;
+  ALTER TABLE public.receipts
+    ADD COLUMN serial_no bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL,
+    DROP COLUMN number;
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.serial_no;

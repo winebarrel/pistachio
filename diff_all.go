@@ -471,6 +471,10 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 	if err != nil {
 		return nil, fmt.Errorf("failed to diff sequences: %w", err)
 	}
+	if options.IsDropAllowed("column") {
+		sequenceDiff.DisownStmts = append(sequenceDiff.DisownStmts,
+			detachMovedSequences(filteredSequences, desiredSequences, filteredTables, desiredTables)...)
+	}
 
 	domainDiff, err := diff.DiffDomains(diffDomains, desiredDomains, &options.DropPolicy)
 	if err != nil {
@@ -945,6 +949,48 @@ func reconcileOwnedSequences(
 	return current, desired, detached
 }
 
+// detachMovedSequences returns an OWNED BY NONE for every sequence that moves
+// from a column the plan drops to another column. DROP COLUMN drops the
+// sequences the column owns, and the new owner is set only after the table
+// statements. The current side comes from reconcileOwnedSequences. The
+// statements run before a sequence rename, so they use the current name.
+func detachMovedSequences(
+	current, desired *orderedmap.Map[string, *model.Sequence],
+	currentTables, desiredTables *orderedmap.Map[string, *model.Table],
+) []string {
+	var stmts []string
+	for k, desiredSeq := range desired.All() {
+		if from := desiredSeq.RenameFrom; from != nil && current.Has(*from) {
+			k = *from
+		}
+		seq, ok := current.GetOk(k)
+		// DiffSequences detaches a sequence that ends up with no owner.
+		if !ok || !seq.Owned() || !desiredSeq.Owned() {
+			continue
+		}
+		if dropsColumn(currentTables, desiredTables, seq.OwnerFQTN(), *seq.OwnerColumn) {
+			stmts = append(stmts, "ALTER SEQUENCE "+k+" OWNED BY NONE;")
+		}
+	}
+	return stmts
+}
+
+// dropsColumn reports whether an ALTER TABLE ... DROP COLUMN takes away the
+// current column fqtn.column. A partition's columns are dropped on its parent,
+// and so is a column an INHERITS child does not declare. A dropped table does
+// not count.
+func dropsColumn(currentTables, desiredTables *orderedmap.Map[string, *model.Table], fqtn, column string) bool {
+	t, ok := currentTables.GetOk(fqtn)
+	if !ok {
+		return false
+	}
+	if t.IsPartitionChild() || t.IsInheritsChild() && !t.Columns.Has(column) {
+		return dropsColumn(currentTables, desiredTables, *t.PartitionOf, column)
+	}
+	desired, col := renamedColumn(desiredTables, fqtn, column)
+	return desired != nil && col == nil
+}
+
 // columnRef names a column by its table's qualified name.
 type columnRef struct {
 	table  string
@@ -1011,8 +1057,8 @@ func drawsFrom(currentTables *orderedmap.Map[string, *model.Table], seq *model.S
 }
 
 // renamedColumn returns the desired table and column for the current column
-// fqtn.column, following a table or column rename. It returns nil when the
-// desired schema has no such column.
+// fqtn.column, following a table or column rename. The column is nil when the
+// desired table does not have it, and both are nil when the table is gone.
 func renamedColumn(tables *orderedmap.Map[string, *model.Table], fqtn, column string) (*model.Table, *model.Column) {
 	// A rename comes first, so that a new object under the old name does not
 	// take its place. A directive left after the rename was applied names a
@@ -1038,7 +1084,7 @@ func renamedColumn(tables *orderedmap.Map[string, *model.Table], fqtn, column st
 	if col, ok := t.Columns.GetOk(column); ok {
 		return t, col
 	}
-	return nil, nil
+	return t, nil
 }
 
 // removeIgnored deletes every entry the ignored predicate matches from the

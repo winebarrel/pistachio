@@ -1,0 +1,22 @@
+# The old owner stays when the policy skips its drop, so nothing is detached.
+drop_policy:
+  allow_drop: []
+disallowed_drops: |
+  -- skipped: ALTER TABLE public.receipts DROP COLUMN number;
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.number;
+desired: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      serial_no bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.serial_no;
+plan: |
+  ALTER TABLE public.receipts ADD COLUMN serial_no bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL;
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.serial_no;

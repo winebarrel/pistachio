@@ -549,7 +549,7 @@ An option that is left out means the default that PostgreSQL gives it, not an un
 | Removed | `DROP SEQUENCE`, requires `--allow-drop sequence` |
 | Options | one `ALTER SEQUENCE` naming the options that changed |
 | `UNLOGGED` | `ALTER SEQUENCE ... SET UNLOGGED` or `SET LOGGED` |
-| Owner set or changed | `ALTER SEQUENCE ... OWNED BY`, after the table statements |
+| Owner set or changed | `ALTER SEQUENCE ... OWNED BY`, after the table statements. When the plan drops the old owner's column, `ALTER SEQUENCE ... OWNED BY NONE` before them as well |
 | Owner removed | `ALTER SEQUENCE ... OWNED BY NONE`, before the table statements |
 | Renamed | `ALTER SEQUENCE ... RENAME TO` |
 

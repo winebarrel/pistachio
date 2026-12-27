@@ -1,0 +1,33 @@
+# The detach runs before the sequence is renamed, so it uses the old name.
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.number;
+desired: |
+  -- pista:renamed-from public.receipt_no_seq
+  CREATE SEQUENCE public.document_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      serial_no bigint
+  );
+  ALTER SEQUENCE public.document_no_seq OWNED BY public.receipts.serial_no;
+applied: |
+  -- public.document_no_seq
+  CREATE SEQUENCE public.document_no_seq
+      AS bigint
+      START WITH 1
+      INCREMENT BY 1
+      MINVALUE 1
+      MAXVALUE 9223372036854775807
+      CACHE 1;
+
+  -- public.receipts
+  CREATE TABLE public.receipts (
+      issued_on date,
+      serial_no bigint
+  );
+
+  ALTER SEQUENCE public.document_no_seq OWNED BY public.receipts.serial_no;

@@ -1,0 +1,20 @@
+# DROP TABLE runs after OWNED BY, so the sequence is not detached first.
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.number;
+desired: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;
+plan: |
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;
+  DROP TABLE public.receipts;

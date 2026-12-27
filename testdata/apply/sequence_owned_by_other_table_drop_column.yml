@@ -1,0 +1,41 @@
+# The new owner is in another table, and the old owner is dropped.
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.number;
+desired: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  CREATE TABLE public.receipts (
+      issued_on date
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;
+applied: |
+  -- public.receipt_no_seq
+  CREATE SEQUENCE public.receipt_no_seq
+      AS bigint
+      START WITH 1
+      INCREMENT BY 1
+      MINVALUE 1
+      MAXVALUE 9223372036854775807
+      CACHE 1;
+
+  -- public.invoices
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+
+  -- public.receipts
+  CREATE TABLE public.receipts (
+      issued_on date
+  );
+
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;
