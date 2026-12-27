@@ -34,6 +34,34 @@ func (d Dependent) String() string {
 	return d.Kind + " " + d.Name
 }
 
+// identifyDependent joins the type and the identity of the dependent object of
+// the pg_depend row d, as oi. They are what pg_identify_object returns. That
+// function is not used because TiDB Cloud does not have it. It has
+// pg_identify_object_as_address, which returns the parts of the name instead.
+const identifyDependent = `CROSS JOIN LATERAL (
+				SELECT
+					a.type,
+					CASE
+						WHEN a.type IN ('rule', 'trigger', 'policy', 'table constraint') THEN
+							pg_catalog.format('%I on %I.%I', a.object_names[3], a.object_names[1], a.object_names[2])
+						WHEN a.type = 'domain constraint' THEN
+							pg_catalog.format('%I on %s', a.object_args[1], a.object_names[1])
+						WHEN a.type = 'default value' THEN
+							pg_catalog.format('for %I.%I.%I', a.object_names[1], a.object_names[2], a.object_names[3])
+						WHEN a.type IN ('function', 'procedure', 'aggregate') THEN
+							pg_catalog.format('%I.%I(%s)', a.object_names[1], a.object_names[2], pg_catalog.array_to_string(a.object_args, ','))
+						-- The one element is already qualified and quoted.
+						WHEN a.type = 'type' THEN
+							a.object_names[1]
+						ELSE (
+							SELECT pg_catalog.string_agg(pg_catalog.quote_ident(p.name), '.' ORDER BY p.ord)
+							FROM pg_catalog.unnest(a.object_names) WITH ORDINALITY p (name, ord)
+						)
+					END AS identity
+				FROM
+					pg_catalog.pg_identify_object_as_address(d.classid, d.objid, 0) a
+			) oi`
+
 // ViewDependents reads what depends on each view and materialized view in the
 // managed schemas, keyed by the same schema-qualified name the Views map uses.
 // A relation nothing reads is absent rather than present and empty.
@@ -49,7 +77,7 @@ func (c *Catalog) ViewDependents(ctx context.Context) (map[string][]Dependent, e
 	// A view records its dependency through the rewrite rule it holds, so the
 	// rule is resolved back to the relation it sits on and the dependent is
 	// named as that relation. A rule on a plain table records the same kind of
-	// row, and falls through to pg_identify_object with the rest, which names
+	// row, and falls through to identifyDependent with the rest, which names
 	// it the way PostgreSQL's own error does.
 	//
 	// A relation is reached two ways. Most dependents record the relation
@@ -75,7 +103,7 @@ func (c *Catalog) ViewDependents(ctx context.Context) (map[string][]Dependent, e
 				ELSE rt.typrelid
 			END
 			JOIN pg_catalog.pg_namespace tn ON tn.oid = t.relnamespace
-			CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, 0) oi
+			` + identifyDependent + `
 			LEFT JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid AND d.classid = 'pg_catalog.pg_rewrite'::regclass
 			LEFT JOIN pg_catalog.pg_class dc ON dc.oid = r.ev_class
 			LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace
@@ -135,7 +163,7 @@ func (c *Catalog) ColumnDependents(ctx context.Context) (map[string][]Dependent,
 			JOIN pg_catalog.pg_class t ON t.oid = d.refobjid
 			JOIN pg_catalog.pg_namespace tn ON tn.oid = t.relnamespace
 			JOIN pg_catalog.pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
-			CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, 0) oi
+			` + identifyDependent + `
 			LEFT JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid AND d.classid = 'pg_catalog.pg_rewrite'::regclass
 			LEFT JOIN pg_catalog.pg_class dc ON dc.oid = r.ev_class
 			LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace
@@ -248,7 +276,7 @@ func (c *Catalog) KeyDependents(ctx context.Context) (map[string][]Dependent, ma
 				(d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = tg.idx_oid)
 				OR (d.refclassid = 'pg_catalog.pg_constraint'::regclass AND d.refobjid = tg.con_oid)
 			)
-			CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, 0) oi
+			` + identifyDependent + `
 			LEFT JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid AND d.classid = 'pg_catalog.pg_rewrite'::regclass
 			LEFT JOIN pg_catalog.pg_class dc ON dc.oid = r.ev_class
 			LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace
@@ -319,7 +347,7 @@ func (c *Catalog) RoutineDependents(ctx context.Context) (map[uint32][]Dependent
 			JOIN pg_catalog.pg_depend d ON d.refclassid = 'pg_catalog.pg_proc'::regclass
 			AND d.refobjid = p.oid
 			AND d.deptype = 'n'
-			CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, 0) oi
+			` + identifyDependent + `
 			LEFT JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid AND d.classid = 'pg_catalog.pg_rewrite'::regclass
 			LEFT JOIN pg_catalog.pg_class dc ON dc.oid = r.ev_class
 			LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace

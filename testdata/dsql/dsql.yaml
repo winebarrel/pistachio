@@ -1,4 +1,4 @@
-recorded_at: 2026-12-08T14:47:00Z
+recorded_at: 2026-12-27T03:26:33Z
 server_version: "16.16"
 exchanges:
   - query: SELECT sys.dsql_major_version()
@@ -6462,7 +6462,29 @@ exchanges:
       				(d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = tg.idx_oid)
       				OR (d.refclassid = 'pg_catalog.pg_constraint'::regclass AND d.refobjid = tg.con_oid)
       			)
-      			CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, 0) oi
+      			CROSS JOIN LATERAL (
+      				SELECT
+      					a.type,
+      					CASE
+      						WHEN a.type IN ('rule', 'trigger', 'policy', 'table constraint') THEN
+      							pg_catalog.format('%I on %I.%I', a.object_names[3], a.object_names[1], a.object_names[2])
+      						WHEN a.type = 'domain constraint' THEN
+      							pg_catalog.format('%I on %s', a.object_args[1], a.object_names[1])
+      						WHEN a.type = 'default value' THEN
+      							pg_catalog.format('for %I.%I.%I', a.object_names[1], a.object_names[2], a.object_names[3])
+      						WHEN a.type IN ('function', 'procedure', 'aggregate') THEN
+      							pg_catalog.format('%I.%I(%s)', a.object_names[1], a.object_names[2], pg_catalog.array_to_string(a.object_args, ','))
+      						-- The one element is already qualified and quoted.
+      						WHEN a.type = 'type' THEN
+      							a.object_names[1]
+      						ELSE (
+      							SELECT pg_catalog.string_agg(pg_catalog.quote_ident(p.name), '.' ORDER BY p.ord)
+      							FROM pg_catalog.unnest(a.object_names) WITH ORDINALITY p (name, ord)
+      						)
+      					END AS identity
+      				FROM
+      					pg_catalog.pg_identify_object_as_address(d.classid, d.objid, 0) a
+      			) oi
       			LEFT JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid AND d.classid = 'pg_catalog.pg_rewrite'::regclass
       			LEFT JOIN pg_catalog.pg_class dc ON dc.oid = r.ev_class
       			LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace
@@ -8289,7 +8311,29 @@ exchanges:
       				(d.refclassid = 'pg_catalog.pg_class'::regclass AND d.refobjid = tg.idx_oid)
       				OR (d.refclassid = 'pg_catalog.pg_constraint'::regclass AND d.refobjid = tg.con_oid)
       			)
-      			CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, 0) oi
+      			CROSS JOIN LATERAL (
+      				SELECT
+      					a.type,
+      					CASE
+      						WHEN a.type IN ('rule', 'trigger', 'policy', 'table constraint') THEN
+      							pg_catalog.format('%I on %I.%I', a.object_names[3], a.object_names[1], a.object_names[2])
+      						WHEN a.type = 'domain constraint' THEN
+      							pg_catalog.format('%I on %s', a.object_args[1], a.object_names[1])
+      						WHEN a.type = 'default value' THEN
+      							pg_catalog.format('for %I.%I.%I', a.object_names[1], a.object_names[2], a.object_names[3])
+      						WHEN a.type IN ('function', 'procedure', 'aggregate') THEN
+      							pg_catalog.format('%I.%I(%s)', a.object_names[1], a.object_names[2], pg_catalog.array_to_string(a.object_args, ','))
+      						-- The one element is already qualified and quoted.
+      						WHEN a.type = 'type' THEN
+      							a.object_names[1]
+      						ELSE (
+      							SELECT pg_catalog.string_agg(pg_catalog.quote_ident(p.name), '.' ORDER BY p.ord)
+      							FROM pg_catalog.unnest(a.object_names) WITH ORDINALITY p (name, ord)
+      						)
+      					END AS identity
+      				FROM
+      					pg_catalog.pg_identify_object_as_address(d.classid, d.objid, 0) a
+      			) oi
       			LEFT JOIN pg_catalog.pg_rewrite r ON r.oid = d.objid AND d.classid = 'pg_catalog.pg_rewrite'::regclass
       			LEFT JOIN pg_catalog.pg_class dc ON dc.oid = r.ev_class
       			LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace
