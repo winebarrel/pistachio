@@ -22,3 +22,8 @@ The findings were verified on 2026-12-27 against TiDB Cloud Starter
 - `ALTER TABLE ... ADD COLUMN` on a partitioned table that has partitions ->
   `ALTER TABLE on partitioned table "t" is not supported while it has
   partitions` (SQLSTATE 0A000).
+- `char(n)` is stored as `varchar(n)`. The catalog reports `character
+  varying(n)`, and a value is not padded. So a schema that writes `char(n)`
+  plans `ALTER COLUMN ... SET DATA TYPE character(n)` on every run, also
+  after an `apply`. Write `varchar(n)`, as `dump` does. pistachio does not
+  treat the two as equal, since they are different types in PostgreSQL.
