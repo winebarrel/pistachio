@@ -11,3 +11,14 @@ The findings were verified on 2026-12-27 against TiDB Cloud Starter
   timestamp or timestamptz key` (SQLSTATE 0A000). A `timestamptz` key works.
   This is a limit of the server, and pistachio does not check for it: `plan`
   prints the statement and `apply` fails on it.
+- The bound of a partition cannot be read. `pg_class.relpartbound` is NULL,
+  a query on `pg_partitioned_table` fails with `complete PostgreSQL partition
+  definitions and bounds are not available`, and
+  `pg_get_partition_constraintdef` does not exist. So `dump` writes a
+  partition as an `INHERITS` child, which the server refuses as a syntax
+  error, and `plan` does not see a changed bound. Creating and dropping a
+  partition works. `--skip-partition-child` leaves the partitions out, for a
+  schema whose partitions another tool creates.
+- `ALTER TABLE ... ADD COLUMN` on a partitioned table that has partitions ->
+  `ALTER TABLE on partitioned table "t" is not supported while it has
+  partitions` (SQLSTATE 0A000).
