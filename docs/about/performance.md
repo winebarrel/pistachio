@@ -96,6 +96,24 @@ does not connect to the database. At 1,000 tables it takes 0.46s. For files of
 Formatting takes 0.55s of the 1.29s that `dump` takes at 1,000 tables.
 `dump --no-format` skips it and takes 0.74s.
 
+## Connecting over a slow network
+
+pistachio reads the catalog with about a dozen queries, one after another, and
+each takes two round trips by default: one to prepare the statement and one to
+run it. Set `default_query_exec_mode=exec` in the connection string to do both
+in one:
+
+```bash
+export PISTA_CONN_STR='postgres://user@host:5432/mydb?default_query_exec_mode=exec'
+```
+
+This is a setting of [pgx](https://pkg.go.dev/github.com/jackc/pgx/v5#ParseConfig),
+the driver pistachio uses. `psql` and other libpq clients reject it.
+
+Measured on a schema of one table with a round trip of about 185 ms, `plan` went
+from 6.7s to 4.6s, `apply` from 8.3s to 5.9s and `dump` from 6.2s to 4.0s. On
+the same host as the database, there is little to gain.
+
 ## Reproducing
 
 Generate a schema of N tables and time the commands against a local database:
