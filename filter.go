@@ -19,12 +19,24 @@ func filterByName[V any](f *FilterOptions, objType string, m *orderedmap.Map[str
 }
 
 func (f *FilterOptions) filterTables(tables *orderedmap.Map[string, *model.Table]) *orderedmap.Map[string, *model.Table] {
-	tables = filterByName(f, "table", tables, func(t *model.Table) string { return t.Name })
+	filtered := filterByName(f, "table", tables, func(t *model.Table) string { return t.Name })
 	if !f.SkipPartitionChild {
-		return tables
+		return filtered
 	}
 
-	return tables.Filter(func(_ string, t *model.Table) bool { return !t.IsPartitionChild() })
+	return filtered.Filter(func(_ string, t *model.Table) bool { return !isPartition(tables, t) })
+}
+
+// isPartition reports whether t is a partition, with or without its bound.
+// TiDB Cloud does not report the bound, so a partition there reads like an
+// INHERITS child. A table cannot inherit from a partitioned table, so the
+// parent tells the two apart.
+func isPartition(tables *orderedmap.Map[string, *model.Table], t *model.Table) bool {
+	if t.PartitionOf == nil || t.PartitionBound != nil {
+		return t.IsPartitionChild()
+	}
+	parent, ok := tables.GetOk(*t.PartitionOf)
+	return ok && parent.Partitioned
 }
 
 func (f *FilterOptions) filterViews(views *orderedmap.Map[string, *model.View]) *orderedmap.Map[string, *model.View] {

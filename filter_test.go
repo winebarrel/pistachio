@@ -291,7 +291,7 @@ func TestFilterTables_SkipPartitionChild(t *testing.T) {
 	sub.Partitioned = true
 	tables.Set("public.events_2025", sub)
 	// An INHERITS child carries no bound, so it is not a partition child.
-	parent := "public.events"
+	parent := "public.users"
 	tables.Set("public.events_old", &model.Table{Schema: "public", Name: "events_old", PartitionOf: &parent})
 	tables.Set("public.users", &model.Table{Schema: "public", Name: "users"})
 
@@ -324,4 +324,27 @@ func TestFilterTables_SkipPartitionChild(t *testing.T) {
 		f := &FilterOptions{SkipPartitionChild: true, Disable: []string{"table"}}
 		assert.Equal(t, 0, f.filterTables(tables).Len())
 	})
+}
+
+// TiDB Cloud does not report the bound of a partition, so the partition reads
+// like an INHERITS child. Its parent is partitioned, which the parent of an
+// INHERITS child cannot be.
+func TestFilterTables_SkipPartitionChildWithoutBound(t *testing.T) {
+	partitionDef := "RANGE (ts)"
+	child := func(name, parent string) *model.Table {
+		return &model.Table{Schema: "public", Name: name, PartitionOf: &parent}
+	}
+	tables := orderedmap.New[string, *model.Table]()
+	tables.Set("public.events", &model.Table{Schema: "public", Name: "events", Partitioned: true, PartitionDef: &partitionDef})
+	tables.Set("public.events_1", child("events_1", "public.events"))
+	tables.Set("public.base", &model.Table{Schema: "public", Name: "base"})
+	tables.Set("public.inherits", child("inherits", "public.base"))
+	tables.Set("public.orphan", child("orphan", "other.parent"))
+
+	f := &FilterOptions{SkipPartitionChild: true}
+	assert.Equal(t, []string{"public.events", "public.base", "public.inherits", "public.orphan"}, f.filterTables(tables).CollectKeys())
+
+	// The parent is found even when --exclude leaves it out.
+	f = &FilterOptions{SkipPartitionChild: true, Exclude: []string{"events"}}
+	assert.Equal(t, []string{"public.base", "public.inherits", "public.orphan"}, f.filterTables(tables).CollectKeys())
 }
