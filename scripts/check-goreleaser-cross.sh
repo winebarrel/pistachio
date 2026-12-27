@@ -108,7 +108,7 @@ check "goreleaser is that of goreleaser/goreleaser:$goreleaser_version" \
     cmp "$tmp/goreleaser" "$tmp/new-goreleaser"
 
 mkdir "$tmp/godev"
-curl -fsSL "https://go.dev/dl/go$go_version.linux-amd64.tar.gz" | tar -xz -C "$tmp/godev"
+curl -fsSL --retry 3 --retry-delay 2 "https://go.dev/dl/go$go_version.linux-amd64.tar.gz" | tar -xz -C "$tmp/godev"
 extract "$repo:$new" /usr/local/go "$tmp/new-go"
 check "Go is go$go_version from go.dev" diff -r "$tmp/godev/go" "$tmp/new-go"
 
