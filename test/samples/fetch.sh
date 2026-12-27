@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Write the body at a URL to stdout, as `curl -sSfL` does. The sample loaders in
-# sample-db.mk fetch every source through this script.
+# sample-db.mk and test/dsql/run.sh fetch every source through this script.
 #
 # When SAMPLE_CACHE names a directory, the body is kept there under the SHA-256
 # of its URL and read from there the next time. Every source is pinned to a
