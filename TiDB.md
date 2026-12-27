@@ -27,3 +27,10 @@ The findings were verified on 2026-12-27 against TiDB Cloud Starter
   plans `ALTER COLUMN ... SET DATA TYPE character(n)` on every run, also
   after an `apply`. Write `varchar(n)`, as `dump` does. pistachio does not
   treat the two as equal, since they are different types in PostgreSQL.
+- `pg_depend` has no row for a foreign key. PostgreSQL records there that the
+  foreign key depends on the index of the key it references. So `plan` does
+  not refuse to drop a primary key or a unique constraint that a remaining
+  foreign key references, as it does on PostgreSQL. The server refuses it at
+  `apply` with `cannot drop constraint ... because other objects depend on
+  it` (SQLSTATE 2BP01), after the statements before it have run. Remove the
+  foreign key from the schema together with the key.
