@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.98.0] - 2026-12-27
 
 * Fix `plan` and `apply` failing on TiDB Cloud with `function pg_catalog.pg_identify_object(oid, oid, integer) does not exist` when the plan changes a column type or drops a view, a constraint, an index or a routine.
 
@@ -1082,7 +1082,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.97.3...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.98.0...HEAD
+[1.98.0]: https://github.com/winebarrel/pistachio/compare/v1.97.3...v1.98.0
 [1.97.3]: https://github.com/winebarrel/pistachio/compare/v1.97.2...v1.97.3
 [1.97.2]: https://github.com/winebarrel/pistachio/compare/v1.97.1...v1.97.2
 [1.97.1]: https://github.com/winebarrel/pistachio/compare/v1.97.0...v1.97.1
