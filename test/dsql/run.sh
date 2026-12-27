@@ -40,9 +40,9 @@ trap cleanup EXIT
 export DSQL_SAMPLES
 
 echo "Downloading samples..."
-curl -fsSL "$SAMPLES_URL/sample-amazon-aurora-dsql-agent/infra/schema.sql" -o "$DSQL_SAMPLES/agent.sql"
-curl -fsSL "$SAMPLES_URL/typescript/drizzle/drizzle/0000_init.sql" -o "$DSQL_SAMPLES/drizzle_0000.sql"
-curl -fsSL "$SAMPLES_URL/typescript/drizzle/drizzle/0001_enable_foreign_keys.sql" -o "$DSQL_SAMPLES/drizzle_0001.sql"
+bash test/samples/fetch.sh "$SAMPLES_URL/sample-amazon-aurora-dsql-agent/infra/schema.sql" >"$DSQL_SAMPLES/agent.sql"
+bash test/samples/fetch.sh "$SAMPLES_URL/typescript/drizzle/drizzle/0000_init.sql" >"$DSQL_SAMPLES/drizzle_0000.sql"
+bash test/samples/fetch.sh "$SAMPLES_URL/typescript/drizzle/drizzle/0001_enable_foreign_keys.sql" >"$DSQL_SAMPLES/drizzle_0001.sql"
 
 echo "Building pista..."
 go build -o pista ./cmd/pista
