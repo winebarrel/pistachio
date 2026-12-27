@@ -1,0 +1,26 @@
+# The child does not declare the column it takes from its parent. The column
+# stays, so the sequence is not detached.
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint
+  ) PARTITION BY RANGE (issued_on);
+  CREATE TABLE public.receipts_2030 PARTITION OF public.receipts FOR VALUES FROM ('2030-01-01') TO ('2031-01-01');
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts_2030.number;
+desired: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint
+  ) PARTITION BY RANGE (issued_on);
+  CREATE TABLE public.receipts_2030 PARTITION OF public.receipts FOR VALUES FROM ('2030-01-01') TO ('2031-01-01');
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;
+plan: |
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;

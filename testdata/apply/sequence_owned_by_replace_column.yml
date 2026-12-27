@@ -1,0 +1,33 @@
+# The sequence moves to the column that replaces its owner. It is detached
+# first, because DROP COLUMN drops the sequences the column owns.
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.number;
+desired: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.receipts (
+      issued_on date,
+      serial_no bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL
+  );
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.serial_no;
+applied: |
+  -- public.receipt_no_seq
+  CREATE SEQUENCE public.receipt_no_seq
+      AS bigint
+      START WITH 1
+      INCREMENT BY 1
+      MINVALUE 1
+      MAXVALUE 9223372036854775807
+      CACHE 1;
+
+  -- public.receipts
+  CREATE TABLE public.receipts (
+      issued_on date,
+      serial_no bigint DEFAULT nextval('receipt_no_seq'::regclass) NOT NULL
+  );
+
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts.serial_no;

@@ -1,0 +1,27 @@
+# The owner is a column the child takes from its parent, so dropping the
+# parent's column drops the sequence.
+init: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  CREATE TABLE public.receipts (
+      issued_on date,
+      number bigint
+  );
+  CREATE TABLE public.receipts_2030 () INHERITS (public.receipts);
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.receipts_2030.number;
+desired: |
+  CREATE SEQUENCE public.receipt_no_seq;
+  CREATE TABLE public.invoices (
+      number bigint
+  );
+  CREATE TABLE public.receipts (
+      issued_on date
+  );
+  CREATE TABLE public.receipts_2030 () INHERITS (public.receipts);
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;
+plan: |
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY NONE;
+  ALTER TABLE public.receipts DROP COLUMN number;
+  ALTER SEQUENCE public.receipt_no_seq OWNED BY public.invoices.number;

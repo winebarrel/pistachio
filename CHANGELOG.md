@@ -2,6 +2,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+* Fix a sequence being lost when its `OWNED BY` moves to another column and the same plan drops the old one. `DROP COLUMN` dropped the sequence and its current value, and the `ALTER SEQUENCE ... OWNED BY` after it failed. The plan now detaches the sequence with `OWNED BY NONE` first.
+
 ## [1.97.2] - 2026-12-26
 
 * Fix `DROP TYPE` failing with `other objects depend on it` after a column with a default changes from an enum to another type. When the plan drops the enum, it now also sets the default again, because the default in the database still names the enum. This also covers a column whose type an earlier apply changed.
