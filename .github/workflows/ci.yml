@@ -209,7 +209,7 @@ jobs:
       # dumps every version in the matrix.
       - name: Install the PostgreSQL client
         run: |
-          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+          curl -fsSL --retry 3 --retry-delay 2 https://www.postgresql.org/media/keys/ACCC4CF8.asc \
             | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/pgdg.gpg
           # The 19 component holds the pre-release packages of 19.
           echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main 19" \

@@ -111,7 +111,7 @@ jobs:
       # https://ziglang.org/download/index.json.
       - name: Download Zig
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/zig.tar.xz" \
+          curl -fsSL --retry 3 --retry-delay 2 -o "$RUNNER_TEMP/zig.tar.xz" \
             "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
           echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
           mkdir "$RUNNER_TEMP/zig"
