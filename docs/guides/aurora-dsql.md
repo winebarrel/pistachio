@@ -2,7 +2,7 @@
 
 Use `--engine dsql` to manage a schema on Amazon Aurora DSQL. Write the schema in normal PostgreSQL syntax. pistachio changes the generated statements into the form that DSQL accepts. `plan` fails for the changes listed in [Changes that plan rejects](#changes-that-plan-rejects).
 
-DSQL supports only part of PostgreSQL. For example, it has no enums, triggers, policies, partitioned tables, composite types or column collations. pistachio does not check for these. DSQL rejects them when you apply.
+DSQL supports only part of PostgreSQL. For example, it has no enums, policies, partitioned tables, composite types or column collations. pistachio does not check for these. DSQL rejects them when you apply.
 
 ## Writing the schema
 

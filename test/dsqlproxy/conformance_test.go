@@ -131,7 +131,12 @@ var conformanceCases = []conformanceCase{
 	{sql: "COMMENT ON FUNCTION probe_fn() IS 'x'", undo: "COMMENT ON FUNCTION probe_fn() IS NULL"},
 	{sql: "DO $$ BEGIN NULL; END $$"},
 	{sql: "ALTER FUNCTION probe_fn() IMMUTABLE", code: refused, msg: "unsupported statement: AlterFunction"},
-	{sql: "CREATE TRIGGER probe_x BEFORE INSERT ON probe_t FOR EACH ROW EXECUTE FUNCTION probe_tf()", code: refused, msg: "CREATE TRIGGER not supported"},
+
+	// Triggers.
+	{sql: "CREATE TRIGGER probe_x BEFORE INSERT ON probe_t FOR EACH ROW EXECUTE FUNCTION probe_tf()", undo: "DROP TRIGGER probe_x ON probe_t"},
+	{sql: "CREATE TRIGGER probe_x AFTER INSERT ON probe_t FOR EACH STATEMENT EXECUTE FUNCTION probe_tf()", undo: "DROP TRIGGER probe_x ON probe_t"},
+	{sql: "CREATE CONSTRAINT TRIGGER probe_x AFTER INSERT ON probe_t DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION probe_tf()", undo: "DROP TRIGGER probe_x ON probe_t"},
+	{sql: "CREATE TRIGGER probe_x BEFORE TRUNCATE ON probe_t FOR EACH STATEMENT EXECUTE FUNCTION probe_tf()", code: refused, msg: "TRUNCATE triggers not supported"},
 
 	// Transactions and sessions.
 	{sql: "CREATE TABLE probe_m1 (id bigint PRIMARY KEY); CREATE TABLE probe_m2 (id bigint PRIMARY KEY)", code: refused, msg: "multiple ddl statements not supported in a transaction"},

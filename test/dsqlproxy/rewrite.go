@@ -36,6 +36,10 @@ const (
 	msgAdvisoryLockFunc = "function %s not supported"
 )
 
+// triggerTypeTruncate is TRIGGER_TYPE_TRUNCATE, the TRUNCATE bit of a
+// CreateTrigStmt's events.
+const triggerTypeTruncate = 1 << 5
+
 var (
 	asyncIndexRe = regexp.MustCompile(`(?is)^(\s*create\s+(?:unique\s+)?index)\s+async\b(.*)$`)
 	asyncAlterRe = regexp.MustCompile(`(?is)^(\s*alter\s+table)\s+async\b(.*)$`)
@@ -261,7 +265,9 @@ func refusal(node *pg_query.Node) string {
 	case node.GetCreateTableAsStmt() != nil:
 		return "unsupported statement: CreateTableAs"
 	case node.GetCreateTrigStmt() != nil:
-		return "CREATE TRIGGER not supported"
+		if node.GetCreateTrigStmt().GetEvents()&triggerTypeTruncate != 0 {
+			return "TRUNCATE triggers not supported"
+		}
 	case node.GetAlterFunctionStmt() != nil:
 		return "unsupported statement: AlterFunction"
 	}

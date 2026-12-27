@@ -12,7 +12,7 @@ on 2026-10-12, and on 2026-11-21 (`server_version` 16.16).
 DSQL adds features over time, so a finding below can go stale; the AWS
 release notes say when.
 
-The features that DSQL does not support (triggers, and so on) are
+The features that DSQL does not support (enums, and so on) are
 out of scope. A schema that is written for DSQL never
 contains them. DSQL refuses them at apply.
 
@@ -305,3 +305,15 @@ Findings of 2026-12-09, on a primary key's INCLUDE:
   column is what the catalog reports. `--engine dsql` drops a primary key's
   `INCLUDE` from the desired side as well as from the current one, so a
   schema that writes one plans clean and creates the table without it.
+
+Findings of 2026-12-27, on triggers:
+- `CREATE TRIGGER` works, which it did not on 2026-11-21. `BEFORE`, `AFTER`
+  and `INSTEAD OF`, `FOR EACH ROW` and `FOR EACH STATEMENT`, `UPDATE OF`,
+  `WHEN`, `REFERENCING` and `CREATE CONSTRAINT TRIGGER` were accepted, and so
+  were `CREATE OR REPLACE TRIGGER`, `ALTER TRIGGER ... RENAME TO`, `ALTER
+  TABLE ... DISABLE TRIGGER` and `ENABLE TRIGGER`, `COMMENT ON TRIGGER` and
+  `DROP TRIGGER`. Only a `BEFORE INSERT` row trigger was seen to fire; the
+  others were not run.
+- A trigger on `TRUNCATE` -> `TRUNCATE triggers not supported`.
+- `--engine dsql --manage-routine` creates, changes, disables, comments on,
+  drops and dumps triggers without drift, with no change to pistachio.
