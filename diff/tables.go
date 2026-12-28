@@ -2053,7 +2053,7 @@ func equalIndexDefs(current, desired *orderedmap.Map[string, *model.Index], colu
 	same := make(map[string]bool, desired.Len())
 	for name, desiredIdx := range desired.All() {
 		if currentIdx, ok := current.GetOk(name); ok {
-			same[name] = equalIndexDef(currentIdx.Definition, desiredIdx.Definition, columns)
+			same[name] = !currentIdx.DropInvalid && equalIndexDef(currentIdx.Definition, desiredIdx.Definition, columns)
 		}
 	}
 	return same
@@ -2161,9 +2161,10 @@ func diffIndexes(current, desired *orderedmap.Map[string, *model.Index], columns
 			if err != nil {
 				return nil, fmt.Errorf("drop index %s: %w", model.Ident(currentIdx.Schema, name), err)
 			}
-			// The directive names the index it drops, so the drop policy
-			// does not hold it back.
-			if !ok && !idxAllowed && !isReplaced {
+			// The directive names the index it drops, and
+			// --drop-invalid-index asks for the drop of an invalid one, so
+			// the drop policy does not hold either back.
+			if !ok && !idxAllowed && !isReplaced && !currentIdx.DropInvalid {
 				result.DisallowedDropStmts = append(result.DisallowedDropStmts, "-- skipped: "+stmt)
 				continue
 			}
@@ -2247,8 +2248,9 @@ func replacedIndexes(current, desired *orderedmap.Map[string, *model.Index]) (ma
 		}
 		// A CREATE INDEX CONCURRENTLY that failed leaves the new index
 		// invalid. Its definition matches, so it is not built again, and
-		// dropping the old index would leave neither working.
-		if cur, ok := current.GetOk(name); ok && cur.Invalid {
+		// dropping the old index would leave neither working. Under
+		// --drop-invalid-index it is built again first.
+		if cur, ok := current.GetOk(name); ok && cur.Invalid && !cur.DropInvalid {
 			return nil, fmt.Errorf("cannot drop index %s: its replacement %s is invalid; drop %s and run again", model.Ident(old), model.Ident(name), model.Ident(name))
 		}
 		if replaced == nil {

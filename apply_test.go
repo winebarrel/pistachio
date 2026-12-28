@@ -33,6 +33,7 @@ type applyTestCase struct {
 	DisableIndexConcurrently bool             `yaml:"disable_index_concurrently,omitempty"`
 	ForceIndexConcurrently   bool             `yaml:"force_index_concurrently,omitempty"`
 	CreateIndexBeforeDrop    bool             `yaml:"create_index_before_drop,omitempty"`
+	DropInvalidIndex         bool             `yaml:"drop_invalid_index,omitempty"`
 	BulkAlter                bool             `yaml:"bulk_alter,omitempty"`
 	NotNullViaCheck          bool             `yaml:"not_null_via_check,omitempty"`
 	NotNullViaNotValid       bool             `yaml:"not_null_via_not_valid,omitempty"`
@@ -154,6 +155,7 @@ func TestApply(t *testing.T) {
 				DisableIndexConcurrently: tc.DisableIndexConcurrently,
 				ForceIndexConcurrently:   tc.ForceIndexConcurrently,
 				CreateIndexBeforeDrop:    tc.CreateIndexBeforeDrop,
+				DropInvalidIndex:         tc.DropInvalidIndex,
 				BulkAlter:                tc.BulkAlter,
 				NotNullViaCheck:          tc.NotNullViaCheck,
 				NotNullViaNotValid:       tc.NotNullViaNotValid,
@@ -193,6 +195,7 @@ func TestApply(t *testing.T) {
 					DisableIndexConcurrently: tc.DisableIndexConcurrently,
 					ForceIndexConcurrently:   tc.ForceIndexConcurrently,
 					CreateIndexBeforeDrop:    tc.CreateIndexBeforeDrop,
+					DropInvalidIndex:         tc.DropInvalidIndex,
 					NotNullViaCheck:          tc.NotNullViaCheck,
 					NotNullViaNotValid:       tc.NotNullViaNotValid,
 					AssumeValidated:          tc.AssumeValidated,

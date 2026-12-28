@@ -1,0 +1,24 @@
+# The parent's index is not invalid because a build failed, so its drop still
+# needs --allow-drop index.
+drop_invalid_index: true
+drop_policy:
+  allow_drop: []
+disallowed_drops: "-- skipped: DROP INDEX public.p_k_idx;"
+init: |
+  CREATE TABLE public.p (
+      id integer,
+      k integer
+  )
+  PARTITION BY RANGE (id);
+  CREATE TABLE public.p1 PARTITION OF public.p FOR VALUES FROM (0) TO (10);
+  CREATE INDEX p_k_idx ON public.p USING btree (k);
+  UPDATE pg_catalog.pg_index SET indisvalid = false WHERE indexrelid = 'public.p_k_idx'::regclass;
+desired: |
+  CREATE TABLE public.p (
+      id integer,
+      k integer
+  )
+  PARTITION BY RANGE (id);
+  CREATE TABLE public.p1 PARTITION OF public.p FOR VALUES FROM (0) TO (10);
+plan: |
+

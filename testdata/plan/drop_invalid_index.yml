@@ -1,0 +1,30 @@
+# A declared index follows its opt-in, and a valid one is left alone.
+drop_invalid_index: true
+drop_policy:
+  allow_drop: []
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX users_name_idx ON public.users USING btree (name);
+  CREATE INDEX users_email_idx ON public.users USING btree (email);
+  COMMENT ON INDEX public.users_name_idx IS 'by name';
+  UPDATE pg_catalog.pg_index SET indisvalid = false WHERE indexrelid = 'public.users_name_idx'::regclass;
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  -- pista:concurrently
+  CREATE INDEX users_name_idx ON public.users USING btree (name);
+  CREATE INDEX users_email_idx ON public.users USING btree (email);
+  COMMENT ON INDEX public.users_name_idx IS 'by name';
+plan: |
+  DROP INDEX CONCURRENTLY public.users_name_idx;
+  CREATE INDEX CONCURRENTLY users_name_idx ON public.users USING btree (name);
+  COMMENT ON INDEX public.users_name_idx IS 'by name';

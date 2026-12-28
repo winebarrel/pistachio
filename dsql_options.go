@@ -62,7 +62,7 @@ func refuseWithDSQL(engine Engine, opts ...dsqlRefused) error {
 // reads the parse tree of each statement, and CREATE INDEX ASYNC does not parse
 // as PostgreSQL. --bulk-alter saves the
 // lock and the rewrite a combined ALTER TABLE spares, and DSQL has neither.
-// DSQL has no CONCURRENTLY.
+// DSQL has no CONCURRENTLY. --drop-invalid-index is not supported there.
 func planRefused(o *PlanOptions) []dsqlRefused {
 	return []dsqlRefused{
 		{"explain", o.Explain},
@@ -73,6 +73,7 @@ func planRefused(o *PlanOptions) []dsqlRefused {
 		{"not-null-via-not-valid", o.NotNullViaNotValid},
 		{"force-index-concurrently", o.ForceIndexConcurrently},
 		{"disable-index-concurrently", o.DisableIndexConcurrently},
+		{"drop-invalid-index", o.DropInvalidIndex},
 		{"concurrently-pre-sql", o.ConcurrentlyPreSQL != ""},
 		{"concurrently-pre-sql-file", o.ConcurrentlyPreSQLFile != ""},
 	}
@@ -122,6 +123,7 @@ func ValidateApplyEngine(engine Engine, o *ApplyOptions) error {
 		NotNullViaNotValid:       o.NotNullViaNotValid,
 		ForceIndexConcurrently:   o.ForceIndexConcurrently,
 		DisableIndexConcurrently: o.DisableIndexConcurrently,
+		DropInvalidIndex:         o.DropInvalidIndex,
 		ConcurrentlyPreSQL:       o.ConcurrentlyPreSQL,
 		ConcurrentlyPreSQLFile:   o.ConcurrentlyPreSQLFile,
 	}), execRefused(&o.ExecOptions)...)...)

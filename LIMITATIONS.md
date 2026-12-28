@@ -1101,6 +1101,27 @@ Workaround: leave both out, which is what `pista dump` and `pg_dump` write.
 
 Origin: review of the index element canonicalization, 2026-09-17.
 
+## An index left half dropped is not seen
+
+`DROP INDEX CONCURRENTLY` runs in several transactions. When it fails late, on
+`lock_timeout` for example, the index stays in the catalog with
+`pg_index.indislive` false. The catalog read skips such an index. So `plan`
+does not warn about it, and `--drop-invalid-index` does not drop it. Its name
+is still taken, so when the desired schema declares the index, apply fails:
+
+```
+ERROR: relation "users_email_idx" already exists
+```
+
+A drop that fails earlier leaves the index invalid but live, which both handle.
+
+Closing this means reading those indexes as well, and leaving them out of
+`dump` and the state hash.
+
+Workaround: run `DROP INDEX` on it by hand.
+
+Origin: design of `--drop-invalid-index`, 2026-12-28.
+
 ## A comment on the index of a key constraint is not managed
 
 The catalog reads a primary key or unique constraint, not the index behind it.

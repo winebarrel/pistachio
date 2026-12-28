@@ -1,0 +1,24 @@
+# Without an opt-in the pair is plain, as for a changed definition.
+drop_invalid_index: true
+drop_policy:
+  allow_drop: []
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX users_name_idx ON public.users USING btree (name);
+  UPDATE pg_catalog.pg_index SET indisvalid = false WHERE indexrelid = 'public.users_name_idx'::regclass;
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX users_name_idx ON public.users USING btree (name);
+plan: |
+  DROP INDEX public.users_name_idx;
+  CREATE INDEX users_name_idx ON public.users USING btree (name);

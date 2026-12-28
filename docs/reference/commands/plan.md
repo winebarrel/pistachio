@@ -119,6 +119,9 @@ These options shape the DDL. `plan --out` writes the result into the plan file.
 `--create-index-before-drop`
 :   Write the `CREATE INDEX` statements of a table or a materialized view before the `DROP INDEX` of each index that the desired schema no longer declares. The drop of an index whose definition changes under the same name still comes first, and so does the drop of an index whose name a constraint of the table takes. A drop the flag reorders still requires `--allow-drop`. `-- pista:replaces` does the same for one index. The environment variable is `PISTA_CREATE_INDEX_BEFORE_DROP`.
 
+`--drop-invalid-index`
+:   Drop each invalid index, as a failed `CREATE INDEX CONCURRENTLY` leaves it. The drop does not require `--allow-drop index`. If the desired schema declares the index, the plan creates it again. The index of a partitioned table and an index attached to it are left alone. This option cannot be used with `--engine dsql`. The environment variable is `PISTA_DROP_INVALID_INDEX`. See [Invalid indexes](../../guides/drops.md#invalid-indexes).
+
 `--bulk-alter`
 :   Merge consecutive `ALTER TABLE` actions on one table into one statement. Only column and constraint actions are merged. Foreign keys, `RENAME`, `VALIDATE CONSTRAINT`, row-level security toggles, storage parameters and skipped drops remain separate. The `-- pista:bulk-alter` directive does the same for one table. The environment variable is `PISTA_BULK_ALTER`.
 

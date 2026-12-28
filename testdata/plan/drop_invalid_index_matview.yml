@@ -1,0 +1,15 @@
+drop_invalid_index: true
+drop_policy:
+  allow_drop: []
+init: |
+  CREATE MATERIALIZED VIEW public.emails AS
+  SELECT 'a'::text AS email;
+  CREATE INDEX emails_email_idx ON public.emails USING btree (email);
+  UPDATE pg_catalog.pg_index SET indisvalid = false WHERE indexrelid = 'public.emails_email_idx'::regclass;
+desired: |
+  CREATE MATERIALIZED VIEW public.emails AS
+  SELECT 'a'::text AS email;
+  CREATE INDEX emails_email_idx ON public.emails USING btree (email);
+plan: |
+  DROP INDEX public.emails_email_idx;
+  CREATE INDEX emails_email_idx ON public.emails USING btree (email);

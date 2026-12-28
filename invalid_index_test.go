@@ -188,3 +188,30 @@ CREATE INDEX p_k_idx ON ONLY public.p (k);`)
 	assert.False(t, got.HasChanges, got.SQL)
 	assert.Equal(t, "-- Warning: index public.p_k_idx is invalid", got.InvalidIndexes)
 }
+
+// --drop-invalid-index drops the index a failed build left and builds it
+// again, so the warning is gone from the next plan.
+func TestApply_DropInvalidIndex(t *testing.T) {
+	ctx := context.Background()
+	connString, desiredFile := setupInvalidIndex(t, ctx)
+
+	conn := testutil.ConnectDB(t)
+	defer conn.Close(ctx) //nolint:errcheck
+	_, err := conn.Exec(ctx, "DELETE FROM public.users WHERE id = 2")
+	require.NoError(t, err)
+
+	client := pistachio.NewClient(&pistachio.Options{ConnString: connString, Schemas: []string{"public"}})
+	var buf bytes.Buffer
+	got, err := client.Apply(ctx, &pistachio.ApplyOptions{Files: []string{desiredFile}, DropInvalidIndex: true}, &buf)
+	require.NoError(t, err)
+	assert.True(t, got.Applied)
+	assert.Equal(t, "-- Warning: index public.users_email_key is invalid", got.InvalidIndexes)
+	assert.Equal(t, `DROP INDEX public.users_email_key;
+CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email);
+`, buf.String())
+
+	plan, err := client.Plan(ctx, &pistachio.PlanOptions{Files: []string{desiredFile}, DropInvalidIndex: true})
+	require.NoError(t, err)
+	assert.False(t, plan.HasChanges, plan.SQL)
+	assert.Empty(t, plan.InvalidIndexes)
+}

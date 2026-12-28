@@ -27,6 +27,7 @@ type diffAllOptions struct {
 	DisableIndexConcurrently bool
 	ForceIndexConcurrently   bool
 	CreateIndexBeforeDrop    bool
+	DropInvalidIndex         bool
 	BulkAlter                bool
 	NotNullViaCheck          bool
 	NotNullViaNotValid       bool
@@ -405,6 +406,10 @@ func (client *Client) diffObjects(current *schemaObjects, options *diffAllOption
 
 	if options.CreateIndexBeforeDrop {
 		setDropAfterCreate(filteredTables, filteredViews, desiredTables)
+	}
+
+	if options.DropInvalidIndex {
+		setDropInvalid(filteredTables, filteredViews)
 	}
 
 	if err := setNotNullRoute(desiredTables, options); err != nil {
@@ -1157,6 +1162,28 @@ func setDropAfterCreate(
 	}
 }
 
+// setDropInvalid marks every current table and materialized view index that is
+// invalid, so that the plan drops it. It implements --drop-invalid-index.
+//
+// The index of a partitioned table is left out: it is invalid until every
+// partition has a matching index attached, not because a build failed. An
+// attached index is left out since PostgreSQL rejects a DROP of one.
+func setDropInvalid(tables *orderedmap.Map[string, *model.Table], views *orderedmap.Map[string, *model.View]) {
+	for t := range tables.Values() {
+		if t.Partitioned {
+			continue
+		}
+		for idx := range t.Indexes.Values() {
+			idx.DropInvalid = idx.Invalid && !idx.Attached
+		}
+	}
+	for v := range views.Values() {
+		for idx := range v.Indexes.Values() {
+			idx.DropInvalid = idx.Invalid
+		}
+	}
+}
+
 // clearStorageParams drops the storage parameters off every table in the
 // given map, used when --manage-storage-param was not passed. Clearing both
 // sides is what leaves them unmanaged: no SET or RESET is planned, a WITH
@@ -1678,7 +1705,7 @@ func nameIdent(names []*pg_query.Node) string {
 // invalidIndexWarnings returns a warning for each index of the current side
 // that is invalid. Such an index matches its definition, so the diff leaves it
 // alone, but it is not used. A build that failed leaves it behind, and it has
-// to be dropped by hand.
+// to be dropped by hand or with --drop-invalid-index.
 func invalidIndexWarnings(tables *orderedmap.Map[string, *model.Table], views *orderedmap.Map[string, *model.View]) []string {
 	var warnings []string
 	add := func(indexes *orderedmap.Map[string, *model.Index]) {

@@ -21,6 +21,10 @@ type Index struct {
 	// no longer declares it, after the index creations on its relation.
 	// --create-index-before-drop sets it on the current side.
 	DropAfterCreate bool `json:"-"`
+	// DropInvalid has the plan drop this index because it is invalid, and
+	// create it again when the desired schema declares it.
+	// --drop-invalid-index sets it on the current side.
+	DropInvalid bool `json:"-"`
 	// Invalid marks an index whose build failed or has not finished,
 	// pg_index.indisvalid false. plan and apply warn about one, since it
 	// matches its definition but does nothing. Only the catalog sets it, and

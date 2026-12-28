@@ -38,6 +38,7 @@ These options have no variable:
 | `PISTA_DISABLE_INDEX_CONCURRENTLY` | `--disable-index-concurrently` | plan, apply, diff |
 | `PISTA_FORCE_INDEX_CONCURRENTLY` | `--force-index-concurrently` | plan, apply, diff |
 | `PISTA_CREATE_INDEX_BEFORE_DROP` | `--create-index-before-drop` | plan, apply, diff |
+| `PISTA_DROP_INVALID_INDEX` | `--drop-invalid-index` | plan, apply |
 | `PISTA_BULK_ALTER` | `--bulk-alter` | plan, apply, diff |
 | `PISTA_NOT_NULL_VIA_CHECK` | `--not-null-via-check` | plan, apply, diff |
 | `PISTA_NOT_NULL_VIA_NOT_VALID` | `--not-null-via-not-valid` | plan, apply, diff |
