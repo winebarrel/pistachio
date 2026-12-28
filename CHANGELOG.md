@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [Unreleased]
+## [1.99.0] - 2026-12-28
 
 * Fix `apply` failing with `column ... does not exist` when a new generated column is written before a new column that its expression reads. The plan now adds generated columns after the other new columns of the table.
 
@@ -1088,7 +1088,8 @@
 
 * Initial release.
 
-[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.98.0...HEAD
+[unreleased]: https://github.com/winebarrel/pistachio/compare/v1.99.0...HEAD
+[1.99.0]: https://github.com/winebarrel/pistachio/compare/v1.98.0...v1.99.0
 [1.98.0]: https://github.com/winebarrel/pistachio/compare/v1.97.3...v1.98.0
 [1.97.3]: https://github.com/winebarrel/pistachio/compare/v1.97.2...v1.97.3
 [1.97.2]: https://github.com/winebarrel/pistachio/compare/v1.97.1...v1.97.2
