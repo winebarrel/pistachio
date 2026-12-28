@@ -6,8 +6,6 @@
 
 * Fix `apply` failing with `column ... does not exist` when a new generated column is written before a new column that its expression reads. The plan now adds generated columns after the other new columns of the table.
 
-## [Unreleased]
-
 * Add `--drop-invalid-index` to `plan` and `apply`. It drops each invalid index, as a failed `CREATE INDEX CONCURRENTLY` leaves it, without `--allow-drop index`. An index that the desired schema declares is then created again. The index of a partitioned table and an index attached to it are left alone. The option cannot be used with `--engine dsql`.
 
 ## [1.98.0] - 2026-12-27
