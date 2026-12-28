@@ -516,6 +516,8 @@ func TestRun_EngineDSQLRefusesOptions(t *testing.T) {
 		{[]string{"plan", "--engine", "dsql", "--plan-rules", desired, desired}, "--plan-rules cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--bulk-alter", desired}, "--bulk-alter cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--force-index-concurrently", desired}, "--force-index-concurrently cannot be used with --engine dsql"},
+		{[]string{"plan", "--engine", "dsql", "--drop-invalid-index", desired}, "--drop-invalid-index cannot be used with --engine dsql"},
+		{[]string{"apply", "--engine", "dsql", "--drop-invalid-index", desired}, "--drop-invalid-index cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--disable-index-concurrently", desired}, "--disable-index-concurrently cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--concurrently-pre-sql", "SELECT 1", desired}, "--concurrently-pre-sql cannot be used with --engine dsql"},
 		{[]string{"plan", "--engine", "dsql", "--concurrently-pre-sql-file", desired, desired}, "--concurrently-pre-sql-file cannot be used with --engine dsql"},

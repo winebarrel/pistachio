@@ -1,0 +1,22 @@
+drop_invalid_index: true
+force_index_concurrently: true
+drop_policy:
+  allow_drop: []
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX users_name_idx ON public.users USING btree (name);
+  UPDATE pg_catalog.pg_index SET indisvalid = false WHERE indexrelid = 'public.users_name_idx'::regclass;
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+plan: |
+  DROP INDEX CONCURRENTLY public.users_name_idx;

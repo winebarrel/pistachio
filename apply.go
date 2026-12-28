@@ -26,6 +26,7 @@ type ApplyOptions struct {
 	DisableIndexConcurrently bool     `xor:"index-concurrently" env:"PISTA_DISABLE_INDEX_CONCURRENTLY" help:"Ignore CONCURRENTLY opt-ins (directive and inline) and emit plain CREATE/DROP INDEX."`
 	ForceIndexConcurrently   bool     `xor:"index-concurrently,tx-mode" env:"PISTA_FORCE_INDEX_CONCURRENTLY" help:"Force CONCURRENTLY on every CREATE/DROP INDEX, including pure drops."`
 	CreateIndexBeforeDrop    bool     `env:"PISTA_CREATE_INDEX_BEFORE_DROP" help:"Create new indexes before dropping the indexes the desired schema no longer declares, on each table and materialized view. An index whose definition changes under the same name is still dropped first."`
+	DropInvalidIndex         bool     `env:"PISTA_DROP_INVALID_INDEX" help:"Drop the indexes that are invalid, as a failed CREATE INDEX CONCURRENTLY leaves them, without --allow-drop index. One the desired schema declares is then created again. The index of a partitioned table and an index attached to it are left alone."`
 	BulkAlter                bool     `env:"PISTA_BULK_ALTER" help:"Combine consecutive ALTER TABLE actions on the same table into a single statement. FK changes, RENAME, VALIDATE CONSTRAINT, RLS toggles, and skipped DROPs stay separate."`
 	NotNullViaCheck          bool     `xor:"not-null-via-check-tx,not-null-route" env:"PISTA_NOT_NULL_VIA_CHECK" help:"Add NOT NULL to existing columns through a temporary CHECK constraint, so the table scan does not block reads and writes. The same as -- pista:not-null-via-check on every column."`
 	NotNullViaNotValid       bool     `xor:"not-null-via-not-valid-tx,not-null-route" env:"PISTA_NOT_NULL_VIA_NOT_VALID" help:"Add NOT NULL to existing columns through a NOT NULL constraint added NOT VALID and then validated, so the table scan does not block reads and writes. Requires PostgreSQL 18. The same as -- pista:not-null-via-not-valid on every column."`
@@ -158,6 +159,7 @@ func (client *Client) Apply(ctx context.Context, options *ApplyOptions, w io.Wri
 		DisableIndexConcurrently: options.DisableIndexConcurrently,
 		ForceIndexConcurrently:   options.ForceIndexConcurrently,
 		CreateIndexBeforeDrop:    options.CreateIndexBeforeDrop,
+		DropInvalidIndex:         options.DropInvalidIndex,
 		BulkAlter:                options.BulkAlter,
 		NotNullViaCheck:          options.NotNullViaCheck,
 		NotNullViaNotValid:       options.NotNullViaNotValid,

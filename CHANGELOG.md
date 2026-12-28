@@ -6,6 +6,8 @@
 
 * Fix `apply` failing with `column ... does not exist` when a new generated column is written before a new column that its expression reads. The plan now adds generated columns after the other new columns of the table.
 
+* Add `--drop-invalid-index` to `plan` and `apply`. It drops each invalid index, as a failed `CREATE INDEX CONCURRENTLY` leaves it, without `--allow-drop index`. An index that the desired schema declares is then created again. The index of a partitioned table and an index attached to it are left alone. The option cannot be used with `--engine dsql`.
+
 ## [1.98.0] - 2026-12-27
 
 * Fix `plan` and `apply` failing on TiDB Cloud with `function pg_catalog.pg_identify_object(oid, oid, integer) does not exist` when the plan changes a column type or drops a view, a constraint, an index or a routine.

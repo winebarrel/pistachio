@@ -1,0 +1,25 @@
+# An undeclared invalid index is dropped without --allow-drop index. A valid
+# one still needs it.
+drop_invalid_index: true
+drop_policy:
+  allow_drop: []
+disallowed_drops: "-- skipped: DROP INDEX public.users_email_idx;"
+init: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+  CREATE INDEX users_name_idx ON public.users USING btree (name);
+  CREATE INDEX users_email_idx ON public.users USING btree (email);
+  UPDATE pg_catalog.pg_index SET indisvalid = false WHERE indexrelid = 'public.users_name_idx'::regclass;
+desired: |
+  CREATE TABLE public.users (
+      id integer NOT NULL,
+      name text,
+      email text,
+      CONSTRAINT users_pkey PRIMARY KEY (id)
+  );
+plan: |
+  DROP INDEX public.users_name_idx;

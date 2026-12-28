@@ -28,11 +28,29 @@ The types are `all`, `table`, `view`, `enum`, `domain`, `composite_type`, `seque
 
 ## What is gated
 
-Only a pure removal requires `--allow-drop`. The drop that is part of a definition change does not. A constraint or an index whose definition changes is dropped and added back, whatever the flag says, because PostgreSQL has no `ALTER` for either. The same applies to a policy whose command or permissiveness changes, or that loses a `USING` or `WITH CHECK` clause. No stored row is lost in those cases. An index that `-- pista:replaces` names is dropped whatever the flag says, too.
+Only a pure removal requires `--allow-drop`. The drop that is part of a definition change does not. A constraint or an index whose definition changes is dropped and added back, whatever the flag says, because PostgreSQL has no `ALTER` for either. The same applies to a policy whose command or permissiveness changes, or that loses a `USING` or `WITH CHECK` clause. No stored row is lost in those cases. An index that `-- pista:replaces` names is dropped whatever the flag says, too. So is an invalid index under [`--drop-invalid-index`](#invalid-indexes).
 
 A domain constraint has no type of its own, and is dropped either way.
 
 A view, a routine or a trigger that must be recreated is the exception. Recreating one requires `view`, `routine` or `trigger`. Without it, the plan writes the `DROP` as `-- skipped:`, and the object keeps its current definition. See [Supported objects](../reference/objects.md) for when each is recreated.
+
+## Invalid indexes
+
+A `CREATE INDEX CONCURRENTLY` that fails leaves an invalid index. PostgreSQL does not use it, but its definition matches the desired schema, so `plan` only warns about it. `--drop-invalid-index` drops it:
+
+```sql
+-- Warning: index public.users_email_idx is invalid
+DROP INDEX CONCURRENTLY public.users_email_idx;
+CREATE INDEX CONCURRENTLY users_email_idx ON public.users USING btree (email);
+```
+
+The `CREATE INDEX` is there because the desired schema declares the index. An invalid index that it does not declare is only dropped. Neither drop requires `--allow-drop index`.
+
+`CONCURRENTLY` follows the same rules as for any other index change. A declared index uses it when it opts in, and an undeclared one only under `--force-index-concurrently`. A plain `DROP INDEX` takes an ACCESS EXCLUSIVE lock on the table, even for an invalid index. It waits for the transactions that use the table, and later queries wait behind it. `--lock-timeout` limits that wait.
+
+The index of a partitioned table is left alone, because it is invalid until every partition has a matching index attached. So is an index attached to it.
+
+An index that another session is still building is also invalid. pistachio cannot tell it from a failed one, and drops it. Do not use the flag while such a build runs. The build can outlive an `apply` that was killed or lost its connection.
 
 ## Before allowing a drop
 

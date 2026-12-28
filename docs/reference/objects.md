@@ -340,6 +340,7 @@ PostgreSQL has no `ALTER INDEX` for a definition, so a change is `DROP INDEX` an
 | Added | `CREATE INDEX`, or `CREATE INDEX CONCURRENTLY` when opted in |
 | Removed | `DROP INDEX`, requires `--allow-drop index`; `DROP INDEX CONCURRENTLY` under `--force-index-concurrently`, or under `diff` when the current file opts the index in |
 | Definition | `DROP INDEX` and `CREATE INDEX` |
+| Invalid, under `--drop-invalid-index` | `DROP INDEX`, then `CREATE INDEX` when the desired schema declares it |
 | Renamed | `ALTER INDEX ... RENAME TO` |
 
 Recreating an index removes its comment, so the comment is written again after the `CREATE INDEX`. PostgreSQL refuses to drop an index that a constraint depends on. `plan` fails first and names the dependent, as it does for a constraint.

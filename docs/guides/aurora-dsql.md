@@ -59,6 +59,7 @@ DSQL can make these changes only in `CREATE TABLE`, or not at all. `plan` fails 
 | `--lock-timeout`, `--lock-retries`, `--statement-timeout` | DSQL does not accept `SET lock_timeout` or `SET statement_timeout`, and has no locks to wait for. |
 | `--not-null-via-check`, `--not-null-via-not-valid` | DSQL has no `SET NOT NULL` and no `NOT VALID`. |
 | `--force-index-concurrently`, `--disable-index-concurrently`, `--concurrently-pre-sql`, `--concurrently-pre-sql-file` | DSQL has no `CONCURRENTLY`. |
+| `--drop-invalid-index` | Not supported with DSQL. Drop the index by hand. |
 | `--bulk-alter` | DSQL does not lock or rewrite a table for DDL, so combining statements does not help. |
 | `--explain` | DSQL does not keep the size estimates that `--explain` reads. |
 | `--refuse-hazard` | DSQL does not lock or rewrite a table for DDL. |
