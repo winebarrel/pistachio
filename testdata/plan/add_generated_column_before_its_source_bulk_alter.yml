@@ -1,0 +1,18 @@
+# --bulk-alter keeps the order: ADD COLUMN runs in the order of the actions.
+bulk_alter: true
+init: |
+  CREATE TABLE public.shipments (
+      id integer NOT NULL
+  );
+desired: |
+  CREATE TABLE public.shipments (
+      id integer NOT NULL,
+      volume integer GENERATED ALWAYS AS (width * height) STORED,
+      width integer,
+      height integer
+  );
+plan: |
+  ALTER TABLE public.shipments
+    ADD COLUMN width integer,
+    ADD COLUMN height integer,
+    ADD COLUMN volume integer GENERATED ALWAYS AS (width * height) STORED;

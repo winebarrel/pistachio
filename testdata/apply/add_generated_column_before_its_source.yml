@@ -1,0 +1,21 @@
+# The new generated column is written before the new column its expression
+# reads. ADD COLUMN needs the source first, so the generated column goes last.
+init: |
+  CREATE TABLE public.shipments (
+      id integer NOT NULL
+  );
+desired: |
+  CREATE TABLE public.shipments (
+      id integer NOT NULL,
+      volume integer GENERATED ALWAYS AS (width * height) STORED,
+      width integer,
+      height integer
+  );
+applied: |
+  -- public.shipments
+  CREATE TABLE public.shipments (
+      id integer NOT NULL,
+      width integer,
+      height integer,
+      volume integer GENERATED ALWAYS AS ((width * height)) STORED
+  );

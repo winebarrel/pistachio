@@ -178,7 +178,7 @@ The parser reads a type in the form that the catalog reports. So an alias in the
 
 ### Changes
 
-pistachio matches columns by name. It does not compare their order. A new column is appended.
+pistachio matches columns by name. It does not compare their order. A new column is appended. New generated columns are added after the other new columns, because an expression can read them.
 
 | Change | DDL |
 |---|---|

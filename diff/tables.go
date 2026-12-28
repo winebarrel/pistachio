@@ -740,9 +740,14 @@ func diffColumns(fqtn string, current, desired *orderedmap.Map[string, *model.Co
 		current = rewriteColumnRefsInGenerated(current, columnRenames)
 	}
 
-	// Add new columns
-	for name, col := range desired.All() {
-		if !current.Has(name) {
+	// Add new columns. Generated columns go last, because ADD COLUMN fails when
+	// the expression reads a column that is not there yet. CREATE TABLE accepts
+	// the columns in any order, so the desired schema can have either.
+	for _, generated := range []bool{false, true} {
+		for name, col := range desired.All() {
+			if current.Has(name) || col.Generated.IsGeneratedColumn() != generated {
+				continue
+			}
 			if col.Backfill != nil {
 				filled := *col
 				filled.Default = col.Backfill

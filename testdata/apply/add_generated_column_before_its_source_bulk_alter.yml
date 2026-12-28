@@ -1,0 +1,21 @@
+# --bulk-alter adds the columns in one statement, and it applies.
+bulk_alter: true
+init: |
+  CREATE TABLE public.shipments (
+      id integer NOT NULL
+  );
+desired: |
+  CREATE TABLE public.shipments (
+      id integer NOT NULL,
+      volume integer GENERATED ALWAYS AS (width * height) STORED,
+      width integer,
+      height integer
+  );
+applied: |
+  -- public.shipments
+  CREATE TABLE public.shipments (
+      id integer NOT NULL,
+      width integer,
+      height integer,
+      volume integer GENERATED ALWAYS AS ((width * height)) STORED
+  );
