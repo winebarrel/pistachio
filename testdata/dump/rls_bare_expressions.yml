@@ -1,0 +1,30 @@
+# PostgreSQL returns these expressions without parentheses of their own, and
+# CREATE POLICY requires them.
+init: |
+  CREATE TABLE public.notes (
+      id integer NOT NULL,
+      body text,
+      published boolean,
+      CONSTRAINT notes_pkey PRIMARY KEY (id)
+  );
+  ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY notes_column ON public.notes USING (published) WITH CHECK (published);
+  CREATE POLICY notes_false ON public.notes USING (false) WITH CHECK (false);
+  CREATE POLICY notes_function ON public.notes USING (starts_with(body, 'a')) WITH CHECK (starts_with(body, 'a'));
+  CREATE POLICY notes_null ON public.notes USING (NULL) WITH CHECK (NULL);
+  CREATE POLICY notes_true ON public.notes USING (true) WITH CHECK (true);
+dump: |
+  -- public.notes
+  CREATE TABLE public.notes (
+      id integer NOT NULL,
+      body text,
+      published boolean,
+      CONSTRAINT notes_pkey PRIMARY KEY (id)
+  );
+
+  ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY notes_column ON public.notes USING (published) WITH CHECK (published);
+  CREATE POLICY notes_false ON public.notes USING (false) WITH CHECK (false);
+  CREATE POLICY notes_function ON public.notes USING (starts_with(body, 'a'::text)) WITH CHECK (starts_with(body, 'a'::text));
+  CREATE POLICY notes_null ON public.notes USING (NULL::boolean) WITH CHECK (NULL::boolean);
+  CREATE POLICY notes_true ON public.notes USING (true) WITH CHECK (true);
