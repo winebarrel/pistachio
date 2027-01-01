@@ -6,7 +6,7 @@ require (
 	cel.dev/cel-go v0.33.5
 	github.com/alecthomas/kong v1.17.0
 	github.com/invopop/jsonschema v0.14.0
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/pganalyze/pg_query_go/v18 v18.1.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/stretchr/testify v1.12.1
