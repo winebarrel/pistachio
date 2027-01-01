@@ -434,6 +434,28 @@ func TestFmt_Run_Split(t *testing.T) {
 	assert.Equal(t, src, string(got), "the input is left as it is")
 }
 
+// A quoted PostgreSQL identifier may contain a slash, but --split must not
+// turn it into a path beneath the output directory.
+func TestFmt_Run_SplitRejectsIdentifierWithSlash(t *testing.T) {
+	src := "create table \"subdir/items\" (id integer);\n"
+	path := writeSQLFile(t, "schema.sql", src)
+	dir := filepath.Join(t.TempDir(), "out")
+
+	var buf bytes.Buffer
+	cmd := &command.Fmt{Files: []string{path}, Split: dir}
+	err := cmd.Run(&buf)
+	require.ErrorContains(t, err, "unsafe name")
+	assert.Empty(t, buf.String())
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, src, string(got))
+}
+
 func TestFmt_Run_SplitMissingFile(t *testing.T) {
 	cmd := &command.Fmt{Files: []string{filepath.Join(t.TempDir(), "missing.sql")}, Split: t.TempDir()}
 	require.ErrorContains(t, cmd.Run(&bytes.Buffer{}), "failed to read SQL file")
