@@ -279,22 +279,6 @@ Origin: review of the view-dependent check, 2026-09-19. The routine and
 foreign key cases were added 2026-09-26, and the replaced dependent
 2026-09-28.
 
-## Amazon Aurora DSQL is not supported
-
-A schema that is written for DSQL never holds what DSQL cannot create. So the
-obstacles are fewer than DSQL's list of unsupported features suggests. The
-connection sends a parameter
-that DSQL rejects. `CREATE INDEX` carries an access method that DSQL refuses,
-and its build has to be awaited. A primary key reads back with columns that
-pistachio did not write. Several transitions have a DSQL syntax that pistachio
-does not emit.
-
-A live cluster answered each of these questions. The answers are in
-[DSQL.md](https://github.com/winebarrel/pistachio/blob/main/DSQL.md) rather
-than here, because they are evidence for the work rather than the work itself.
-
-Origin: live DSQL investigation, 2026-07-23.
-
 ## Composite type: ALTER ATTRIBUTE ... TYPE while a table column uses the type
 
 `ALTER TYPE ... ALTER ATTRIBUTE ... TYPE` fails at apply when a table column
